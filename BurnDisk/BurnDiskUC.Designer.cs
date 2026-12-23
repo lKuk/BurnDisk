@@ -227,12 +227,12 @@
             // 
             // groupBox3
             // 
-            this.groupBox3.Controls.Add(this.label2);
             this.groupBox3.Controls.Add(this.textBoxLabel);
             this.groupBox3.Controls.Add(this.checkBoxCloseMedia);
             this.groupBox3.Controls.Add(this.checkBoxEject);
             this.groupBox3.Controls.Add(this.comboBoxVerification);
             this.groupBox3.Controls.Add(this.labelVerification);
+            this.groupBox3.Controls.Add(this.label2);
             this.groupBox3.Dock = System.Windows.Forms.DockStyle.Bottom;
             this.groupBox3.Location = new System.Drawing.Point(3, 166);
             this.groupBox3.Name = "groupBox3";
