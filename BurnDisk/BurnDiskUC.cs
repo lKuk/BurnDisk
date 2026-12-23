@@ -16,7 +16,7 @@ namespace BurnDisk
     public partial class BurnDiskUC : UserControl
     {
         // Название 
-        private const string ClientName = "BurnMedia";
+        private const string ClientName = "BurnDisk";
 
         // Размер диска
         private Int64 m_totalDiscSize;
