@@ -25,6 +25,6 @@ namespace IMAPI2.DiskItem
         Image ImageIcon { get; }
 
         // Добавление файла или директории в корневую директорию
-        bool AddToFileSystem(IFsiDirectoryItem rootItem);
+        void AddToFileSystem(IFsiDirectoryItem rootItem);
     }
 }

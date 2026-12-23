@@ -25,13 +25,27 @@ namespace BurnDisk
         private bool m_isBurning;
         // Процесс форматирования
         private bool m_isFormatting;
-        // Закрыть сессию
-        private bool m_closeMedia;
-        // Извлечь устройство
-        private bool m_ejectMedia;
+        private const int RequestCancelled = unchecked((int)0xC0AA0002);
+        private const int WriteNotInProgress = unchecked((int)0xC0AA0401);
+        private bool m_cancelWriteIssued;
 
-        // IMAPI2.Interop данные для записи
-        private BurnData m_burnData = new BurnData();
+        private sealed class BurnRequest
+        {
+            public string RecorderId;
+            public string VolumeName;
+            public IDiskItem[] Items;
+            public bool CloseMedia;
+            public bool EjectMedia;
+            public IMAPI_BURN_VERIFICATION_LEVEL VerificationLevel;
+        }
+
+        private sealed class EraseRequest
+        {
+            public string RecorderId;
+            public bool FullErase;
+            public bool EjectMedia;
+        }
+
         // IMAPI2.Interop уровень проверки данных после прожига
         private IMAPI_BURN_VERIFICATION_LEVEL m_verificationLevel = IMAPI_BURN_VERIFICATION_LEVEL.IMAPI_BURN_VERIFICATION_NONE;
 
@@ -39,6 +53,7 @@ namespace BurnDisk
         public BurnDiskUC()
         {
             InitializeComponent();
+            EnableBurnButton();
         }
         // Очистить используемые ресурсы
         protected override void Dispose(bool disposing)
@@ -151,6 +166,8 @@ namespace BurnDisk
         // Событие выбора нового устройства
         private void devicesComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
+            ResetCapacity();
+            EnableBurnButton();
             if (devicesComboBox.SelectedIndex < 0)
                 return;
 
@@ -194,17 +211,17 @@ namespace BurnDisk
         private void devicesComboBox_Format(object sender, ListControlConvertEventArgs e)
         {
             IDiscRecorder2 discRecorder2 = (IDiscRecorder2)e.ListItem;
-            string devicePaths = "";
-            string volumePath = discRecorder2.VolumePathNames.GetValue(0).ToString();
-            for (int i = 0; i < discRecorder2.VolumePathNames.Length; i++)
+            var devicePaths = new StringBuilder();
+            foreach (object path in discRecorder2.VolumePathNames)
             {
-                if (string.IsNullOrEmpty(devicePaths) == false)
-                    devicePaths += ",";
-                devicePaths += volumePath;
+                if (devicePaths.Length > 0)
+                    devicePaths.Append(", ");
+                devicePaths.Append(path);
             }
 
             e.Value = devicePaths + "[" + discRecorder2.ProductId + "]";
         }
+
         // Тип физического устройства
         private static string GetMediaTypeString(IMAPI_MEDIA_PHYSICAL_TYPE mediaType)
         {
@@ -338,82 +355,85 @@ namespace BurnDisk
         #endregion
         // Файловая система
         #region 
-        // Создать файловую систему на устройстве
-        private bool CreateMediaFileSystem(IDiscRecorder2 discRecorder, object[] multisessionInterfaces, out IStream dataStream)
+        private static void ConfigureFileSystemImage(MsftFileSystemImage image, IDiscRecorder2 recorder,
+            IDiscFormat2Data writer)
         {
-            MsftFileSystemImage fileSystemImage = null;
+            image.ChooseImageDefaults(recorder);
+            image.FileSystemsToCreate = FsiFileSystems.FsiFileSystemJoliet | FsiFileSystems.FsiFileSystemISO9660;
+            if (!writer.MediaHeuristicallyBlank)
+            {
+                image.MultisessionInterfaces = writer.MultisessionInterfaces;
+                image.ImportFileSystem();
+            }
+        }
+
+        private IStream CreateMediaFileSystem(IDiscRecorder2 recorder, IDiscFormat2Data writer, BurnRequest request)
+        {
+            MsftFileSystemImage image = new MsftFileSystemImage();
+            IFsiDirectoryItem root = null;
+            IFileSystemImageResult result = null;
             try
             {
-                fileSystemImage = new MsftFileSystemImage();
-                fileSystemImage.ChooseImageDefaults(discRecorder);
-                fileSystemImage.FileSystemsToCreate = FsiFileSystems.FsiFileSystemJoliet | FsiFileSystems.FsiFileSystemISO9660;
-                fileSystemImage.VolumeName = textBoxLabel.Text;
+                ConfigureFileSystemImage(image, recorder, writer);
+                image.VolumeName = request.VolumeName;
+                int freeBlocks = image.FreeMediaBlocks;
+                if (freeBlocks <= 0)
+                    throw new IOException("На диске нет свободного места для записи.");
 
-                // подписаться на событие
-                fileSystemImage.Update += fileSystemImage_Update;
-
-                // мультисессия
-                if (multisessionInterfaces != null)
+                root = image.Root;
+                image.Update += fileSystemImage_Update;
+                try
                 {
-                    fileSystemImage.MultisessionInterfaces = multisessionInterfaces;
-                    fileSystemImage.ImportFileSystem();
-                }
+                    foreach (IDiskItem item in request.Items)
+                    {
+                        if (backgroundBurnWorker.CancellationPending)
+                            return null;
 
-                // получить изображение корневой директории
-                IFsiDirectoryItem rootItem = fileSystemImage.Root;
+                        try
+                        {
+                            item.AddToFileSystem(root);
+                        }
+                        catch (Exception ex)
+                        {
+                            throw new IOException("Не удалось добавить в образ: " + item.Path + "\r\n" + ex.Message, ex);
+                        }
+                    }
 
-                // Добавить файлы и директории
-                for (int i = 0; i < listBoxFiles.Items.Count; i++)
-                {
                     if (backgroundBurnWorker.CancellationPending)
-                        break;
-                    IDiskItem diskItem = (IDiskItem)listBoxFiles.Items[i];
-                    diskItem.AddToFileSystem(rootItem);
+                        return null;
+
+                    result = image.CreateResultImage();
+                    if (result.TotalBlocks > freeBlocks)
+                        throw new IOException("Подготовленный образ не помещается на диске.");
+
+                    return result.ImageStream;
                 }
-
-                // отписаться от события
-                fileSystemImage.Update -= fileSystemImage_Update;
-
-                // проверка завершения
-                if (backgroundBurnWorker.CancellationPending)
+                finally
                 {
-                    dataStream = null;
-                    return false;
+                    image.Update -= fileSystemImage_Update;
                 }
-
-                dataStream = fileSystemImage.CreateResultImage().ImageStream;
-            }
-            catch (COMException exception)
-            {
-                MessageBox.Show(this, exception.Message, "Ошибка создания файловой системы", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                dataStream = null;
-                return false;
             }
             finally
             {
-                if (fileSystemImage != null)
-                    Marshal.ReleaseComObject(fileSystemImage);
+                if (result != null)
+                    Marshal.ReleaseComObject(result);
+                if (root != null)
+                    Marshal.ReleaseComObject(root);
+                Marshal.ReleaseComObject(image);
             }
-            return true;
         }
-        // Событие обновления файловой системы на устройстве 
-        private void fileSystemImage_Update([In, MarshalAs(UnmanagedType.IDispatch)] object sender, [In, MarshalAs(UnmanagedType.BStr)]string currentFile, [In] int copiedSectors, [In] int totalSectors)
+
+        private void fileSystemImage_Update(object sender, string currentFile, int copiedSectors, int totalSectors)
         {
-            int percentProgress = 0;
-            if (copiedSectors > 0 && totalSectors > 0)
-                percentProgress = (copiedSectors * 100) / totalSectors;
-
-            if (currentFile != null && currentFile!= "")
+            if (!string.IsNullOrEmpty(currentFile))
             {
-                // подготовить сообщение
-                FileInfo fileInfo = new FileInfo(currentFile);
-                m_burnData.statusMessage = "Добавление \"" + fileInfo.Name + "\"...";
-                // сообщить обратно о прогрессе
-                m_burnData.task = BURN_MEDIA_TASK.BURN_MEDIA_TASK_FILE_SYSTEM;
-                backgroundBurnWorker.ReportProgress(percentProgress, m_burnData);
+                BurnData progress = new BurnData();
+                progress.task = BURN_MEDIA_TASK.BURN_MEDIA_TASK_FILE_SYSTEM;
+                progress.statusMessage = "Добавление \"" + Path.GetFileName(currentFile) + "\"...";
+                backgroundBurnWorker.ReportProgress(0, progress);
             }
-
         }
+
         #endregion
         // Кнопки добавление файлов и директорий
         #region
@@ -558,155 +578,181 @@ namespace BurnDisk
 
         // Процесс записи на диск
         #region
-        // Событие нажатия кнопки прожига
         private void buttonBurn_Click(object sender, EventArgs e)
         {
-            // Проверка выбранного устройства
-            if (devicesComboBox.SelectedIndex == -1)
-                return;
-
             if (m_isBurning)
             {
                 buttonBurn.Enabled = false;
+                labelStatusText.Text = "Отмена записи...";
                 backgroundBurnWorker.CancelAsync();
+                return;
             }
-            else
-            {
-                m_isBurning = true;
-                m_closeMedia = checkBoxCloseMedia.Checked;
-                m_ejectMedia = checkBoxEject.Checked;
 
-                EnableBurnUI(false);
+            if (m_isFormatting || devicesComboBox.SelectedIndex < 0 || listBoxFiles.Items.Count == 0)
+                return;
 
-                IDiscRecorder2 discRecorder = (IDiscRecorder2)devicesComboBox.Items[devicesComboBox.SelectedIndex];
-                m_burnData.uniqueRecorderId = discRecorder.ActiveDiscRecorder;
-
-                backgroundBurnWorker.RunWorkerAsync(m_burnData);
-            }
-        }
-        // Работа потока записи на диск
-        private void backgroundBurnWorker_DoWork(object sender, DoWorkEventArgs e)
-        {
-            MsftDiscRecorder2 discRecorder = null;
-            MsftDiscFormat2Data discFormatData = null;
-
+            BurnRequest request = new BurnRequest();
             try
             {
-                // Инициализируем IDiscRecorder2 
-                discRecorder = new MsftDiscRecorder2();
-                BurnData burnData = (BurnData)e.Argument;
-                discRecorder.InitializeDiscRecorder(burnData.uniqueRecorderId);
+                IDiscRecorder2 recorder = (IDiscRecorder2)devicesComboBox.SelectedItem;
+                request.RecorderId = recorder.ActiveDiscRecorder;
+            }
+            catch (COMException ex)
+            {
+                MessageBox.Show(this, ex.Message, "Ошибка выбора привода", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
 
-                // Инициализируем IDiscFormat2Data
-                discFormatData = new MsftDiscFormat2Data();
-                discFormatData.Recorder = discRecorder;
-                discFormatData.ClientName = ClientName;
-                discFormatData.ForceMediaToBeClosed = m_closeMedia;
+            request.VolumeName = textBoxLabel.Text;
+            request.Items = new IDiskItem[listBoxFiles.Items.Count];
+            listBoxFiles.Items.CopyTo(request.Items, 0);
+            request.CloseMedia = checkBoxCloseMedia.Checked;
+            request.EjectMedia = checkBoxEject.Checked;
+            request.VerificationLevel = m_verificationLevel;
 
-                // Установить уровень проверки ошибок
-                IBurnVerification burnVerification = (IBurnVerification)discFormatData;
-                burnVerification.BurnVerificationLevel = m_verificationLevel;
+            m_isBurning = true;
+            EnableBurnUI(false);
+            labelStatusText.Text = "Подготовка образа...";
+            backgroundBurnWorker.RunWorkerAsync(request);
+        }
 
-                // Проверить что диск перезаписываемый
-                object[] multisessionInterfaces = null;
-                if (discFormatData.MediaHeuristicallyBlank == false)
-                    multisessionInterfaces = discFormatData.MultisessionInterfaces;
+        private void backgroundBurnWorker_DoWork(object sender, DoWorkEventArgs e)
+        {
+            BurnRequest request = (BurnRequest)e.Argument;
+            MsftDiscRecorder2 recorder = null;
+            MsftDiscFormat2Data writer = null;
+            IStream imageStream = null;
+            m_cancelWriteIssued = false;
+            try
+            {
+                recorder = new MsftDiscRecorder2();
+                recorder.InitializeDiscRecorder(request.RecorderId);
 
-                // Создать файловую систему
-                IStream fileSystem;
-                bool result = CreateMediaFileSystem(discRecorder, multisessionInterfaces, out fileSystem);
-                if (result == false)
+                writer = new MsftDiscFormat2Data();
+                if (!writer.IsCurrentMediaSupported(recorder))
+                    throw new IOException("Текущий носитель не поддерживает запись.");
+
+                writer.Recorder = recorder;
+                writer.ClientName = ClientName;
+                writer.ForceMediaToBeClosed = request.CloseMedia;
+                ((IBurnVerification)writer).BurnVerificationLevel = request.VerificationLevel;
+
+                imageStream = CreateMediaFileSystem(recorder, writer, request);
+                if (imageStream == null || backgroundBurnWorker.CancellationPending)
                 {
-                    e.Result = -1;
+                    e.Cancel = true;
                     return;
                 }
 
-                // подписаться на событие
-                discFormatData.Update += discFormatData_Update;
-
-                // Записать данные
+                writer.Update += discFormatData_Update;
                 try
                 {
-                    discFormatData.Write(fileSystem);
-                    e.Result = 0;
+                    writer.Write(imageStream);
                 }
                 catch (COMException ex)
                 {
-                    e.Result = ex.ErrorCode;
-                    MessageBox.Show(ex.Message, "IDiscFormat2Data.Write ошибка", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                    if (ex.ErrorCode != RequestCancelled)
+                        throw;
+
+                    e.Cancel = true;
+                    return;
                 }
                 finally
                 {
-                    if (fileSystem != null)
-                        Marshal.FinalReleaseComObject(fileSystem);
+                    writer.Update -= discFormatData_Update;
                 }
 
-                // отписаться от события
-                discFormatData.Update -= discFormatData_Update;
-
-                if (m_ejectMedia)
-                    discRecorder.EjectMedia();
-            }
-            catch (COMException exception)
-            {
-                MessageBox.Show("Диск отсутствует в устройстве записи.", "Ошибка записи диска", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                e.Result = exception.ErrorCode;
+                if (request.EjectMedia)
+                    e.Result = TryEjectMedia(recorder);
             }
             finally
             {
-                if (discRecorder != null)
-                    Marshal.ReleaseComObject(discRecorder);
-                if (discFormatData != null)
-                    Marshal.ReleaseComObject(discFormatData);
+                if (imageStream != null)
+                    Marshal.ReleaseComObject(imageStream);
+                if (writer != null)
+                    Marshal.ReleaseComObject(writer);
+                if (recorder != null)
+                    Marshal.ReleaseComObject(recorder);
             }
         }
-        // Событие обновления
-        private void discFormatData_Update([In, MarshalAs(UnmanagedType.IDispatch)] object sender, [In, MarshalAs(UnmanagedType.IDispatch)] object progress)
-        {            
-            // Проверка завершения работы потока
+
+        private void discFormatData_Update(object sender, object progress)
+        {
             if (backgroundBurnWorker.CancellationPending)
             {
-                IDiscFormat2Data format2Data = (IDiscFormat2Data)sender;
-                format2Data.CancelWrite();
+                if (!m_cancelWriteIssued)
+                {
+                    m_cancelWriteIssued = true;
+                    try
+                    {
+                        ((IDiscFormat2Data)sender).CancelWrite();
+                    }
+                    catch (COMException ex)
+                    {
+                        if (ex.ErrorCode != WriteNotInProgress)
+                            throw;
+                    }
+                }
                 return;
             }
 
             IDiscFormat2DataEventArgs eventArgs = (IDiscFormat2DataEventArgs)progress;
-
-            m_burnData.task = BURN_MEDIA_TASK.BURN_MEDIA_TASK_WRITING;
-
-            // интерфейс IDiscFormat2DataEventArgs
-            m_burnData.elapsedTime = eventArgs.ElapsedTime;
-            m_burnData.remainingTime = eventArgs.RemainingTime;
-            m_burnData.totalTime = eventArgs.TotalTime;
-
-            // интерфейс IWriteEngine2EventArgs 
-            m_burnData.currentAction = eventArgs.CurrentAction;
-            m_burnData.startLba = eventArgs.StartLba;
-            m_burnData.sectorCount = eventArgs.SectorCount;
-            m_burnData.lastReadLba = eventArgs.LastReadLba;
-            m_burnData.lastWrittenLba = eventArgs.LastWrittenLba;
-            m_burnData.totalSystemBuffer = eventArgs.TotalSystemBuffer;
-            m_burnData.usedSystemBuffer = eventArgs.UsedSystemBuffer;
-            m_burnData.freeSystemBuffer = eventArgs.FreeSystemBuffer;
-
-            // сообщить обратно о прогрессе
-            backgroundBurnWorker.ReportProgress(0, m_burnData);
+            BurnData update = new BurnData();
+            update.task = BURN_MEDIA_TASK.BURN_MEDIA_TASK_WRITING;
+            update.currentAction = eventArgs.CurrentAction;
+            update.startLba = eventArgs.StartLba;
+            update.sectorCount = eventArgs.SectorCount;
+            update.lastWrittenLba = eventArgs.LastWrittenLba;
+            backgroundBurnWorker.ReportProgress(0, update);
         }
-        // Событие завершение работы потока записи дика
+
         private void backgroundBurnWorker_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
-            if (e.Result == null || (int)e.Result != 0)
-                labelStatusText.Text = "Ошибка прожига диска.";
-            else
-                labelStatusText.Text = "Прожиг диска успешно завершен.";
-
             statusProgressBar.Value = 0;
-
             m_isBurning = false;
             EnableBurnUI(true);
-            buttonBurn.Enabled = true;
+            EnableBurnButton();
+            ResetCapacity();
+
+            ShowOperationResult(e, labelStatusText, "Прожиг диска успешно завершен.",
+                "Ошибка прожига диска.", "Запись отменена.");
         }
+
+        private void ShowOperationResult(RunWorkerCompletedEventArgs e, Label status, string success,
+            string failure, string cancelled)
+        {
+            if (e.Error != null)
+            {
+                status.Text = failure;
+                MessageBox.Show(this, e.Error.Message, failure, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            if (e.Cancelled)
+            {
+                status.Text = cancelled;
+                return;
+            }
+
+            status.Text = success;
+            string ejectError = e.Result as string;
+            if (ejectError != null)
+                MessageBox.Show(this, ejectError, "Не удалось извлечь диск", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private static string TryEjectMedia(IDiscRecorder2 recorder)
+        {
+            try
+            {
+                recorder.EjectMedia();
+                return null;
+            }
+            catch (COMException ex)
+            {
+                return ex.Message;
+            }
+        }
+
         // Прожиг или отмена
         private void EnableBurnUI(bool enable)
         {
@@ -722,7 +768,7 @@ namespace BurnDisk
 
             buttonAddFile.Enabled = enable;
             buttonAddDirectory.Enabled = enable;
-            buttonRemove.Enabled = enable;
+            buttonRemove.Enabled = enable && listBoxFiles.SelectedIndex >= 0;
             checkBoxEject.Enabled = enable;
             checkBoxCloseMedia.Enabled = enable;
             textBoxLabel.Enabled = enable;
@@ -731,6 +777,9 @@ namespace BurnDisk
         // Событие от потока записи дика о прогрессе
         private void backgroundBurnWorker_ProgressChanged(object sender, ProgressChangedEventArgs e)
         {
+            if (backgroundBurnWorker.CancellationPending)
+                return;
+
             BurnData burnData = (BurnData)e.UserState;
 
             if (burnData.task == BURN_MEDIA_TASK.BURN_MEDIA_TASK_FILE_SYSTEM)
@@ -757,7 +806,7 @@ namespace BurnDisk
                     labelStatusText.Text = "Прожиг завершен.";
 
                 if (burnData.currentAction == IMAPI_FORMAT2_DATA_WRITE_ACTION.IMAPI_FORMAT2_DATA_WRITE_ACTION_VERIFYING)
-                    labelStatusText.Text = "Проверка выполнена успешно.";
+                    labelStatusText.Text = "Проверка записанных данных...";
 
                 if (burnData.currentAction == IMAPI_FORMAT2_DATA_WRITE_ACTION.IMAPI_FORMAT2_DATA_WRITE_ACTION_WRITING_DATA)
                 {
@@ -767,7 +816,7 @@ namespace BurnDisk
                     Int64 writtenSectors = burnData.lastWrittenLba - burnData.startLba;
                     if (writtenSectors > 0 && burnData.sectorCount > 0)
                     {
-                        int percent = (int)((100 * writtenSectors) / burnData.sectorCount);
+                        int percent = (int)Math.Min(100L, (100 * writtenSectors) / burnData.sectorCount);
                         labelStatusText.Text = "Прожиг: " + percent + "%";
                         statusProgressBar.Value = percent;
                     }
@@ -777,7 +826,8 @@ namespace BurnDisk
         // Включить кнопку прожига
         private void EnableBurnButton()
         {
-            buttonBurn.Enabled = (listBoxFiles.Items.Count > 0);
+            if (!m_isBurning)
+                buttonBurn.Enabled = !m_isFormatting && devicesComboBox.SelectedIndex >= 0 && listBoxFiles.Items.Count > 0;
         }
         #endregion
         // Процесс форматирования диска
@@ -785,206 +835,180 @@ namespace BurnDisk
         // Событие нажатия на кнопку форматирования
         private void buttonFormat_Click(object sender, EventArgs e)
         {
-            if (devicesComboBox.SelectedIndex < 0)
+            if (m_isBurning || m_isFormatting || devicesComboBox.SelectedIndex < 0)
                 return;
 
-            m_isFormatting = true;
-            EnableFormatUI(false);
+            DialogResult confirmation = MessageBox.Show(this,
+                "Привод: " + devicesComboBox.Text + "\r\nВсе данные на диске будут удалены. Продолжить?",
+                "Стирание диска", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (confirmation != DialogResult.Yes)
+                return;
 
-            IDiscRecorder2 discRecorder = (IDiscRecorder2)devicesComboBox.Items[devicesComboBox.SelectedIndex];
-            backgroundFormatWorker.RunWorkerAsync(discRecorder.ActiveDiscRecorder);
-        }
-        // Включить пользовательский интерфейс форматирования
-        private void EnableFormatUI(bool enable)
-        {
-            buttonFormat.Enabled = enable;
-            checkBoxEjectFormat.Enabled = enable;
-            checkBoxQuickFormat.Enabled = enable;
-        }
-        // Работа потока форматирования диска
-        private void backgroundFormatWorker_DoWork(object sender, DoWorkEventArgs e)
-        {
-            MsftDiscRecorder2 discRecorder = null;
-            MsftDiscFormat2Erase discFormatErase = null;
-
+            EraseRequest request = new EraseRequest();
             try
             {
-                // инициализация IDiscRecorder2
-                discRecorder = new MsftDiscRecorder2();
-                string activeDiscRecorder = e.Argument.ToString();
-                discRecorder.InitializeDiscRecorder(activeDiscRecorder);
-
-                // инициализация IDiscFormat2Erase
-                discFormatErase = new MsftDiscFormat2Erase();
-                discFormatErase.Recorder = discRecorder;
-                discFormatErase.ClientName = ClientName;
-                discFormatErase.FullErase = !checkBoxQuickFormat.Checked;
-
-                // подписаться на событие 
-                discFormatErase.Update += discFormatErase_Update;
-
-                // стираем  диск
-                try
-                {
-                    discFormatErase.EraseMedia();
-                    e.Result = 0;
-                }
-                catch (COMException ex)
-                {
-                    e.Result = ex.ErrorCode;
-                    if (ex.ErrorCode != -1062598391)
-                        MessageBox.Show("Ошибка стирания диска.\r\n" + ex.Message, "IDiscFormat2.EraseMedia", MessageBoxButtons.OK, MessageBoxIcon.Stop);
-                }
-
-                // отписаться от события
-                discFormatErase.Update -= discFormatErase_Update;
-                                
-                // извлечь диск
-                if (checkBoxEjectFormat.Checked)
-                    discRecorder.EjectMedia();
-
+                IDiscRecorder2 recorder = (IDiscRecorder2)devicesComboBox.SelectedItem;
+                request.RecorderId = recorder.ActiveDiscRecorder;
             }
             catch (COMException ex)
             {
-                string qwe = ex.Message;
-                MessageBox.Show("Диск отсутствует в устройстве записи.", "Ошибка форматирования диска", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, ex.Message, "Ошибка выбора привода", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            request.FullErase = !checkBoxQuickFormat.Checked;
+            request.EjectMedia = checkBoxEjectFormat.Checked;
+
+            m_isFormatting = true;
+            EnableFormatUI(false);
+            labelFormatStatusText.Text = "Подготовка к стиранию...";
+            backgroundFormatWorker.RunWorkerAsync(request);
+        }
+
+        private void EnableFormatUI(bool enable)
+        {
+            devicesComboBox.Enabled = enable;
+            buttonFormat.Enabled = enable;
+            checkBoxEjectFormat.Enabled = enable;
+            checkBoxQuickFormat.Enabled = enable;
+            EnableBurnButton();
+        }
+
+        private void backgroundFormatWorker_DoWork(object sender, DoWorkEventArgs e)
+        {
+            EraseRequest request = (EraseRequest)e.Argument;
+            MsftDiscRecorder2 recorder = null;
+            MsftDiscFormat2Erase eraser = null;
+            try
+            {
+                recorder = new MsftDiscRecorder2();
+                recorder.InitializeDiscRecorder(request.RecorderId);
+
+                eraser = new MsftDiscFormat2Erase();
+                if (!eraser.IsCurrentMediaSupported(recorder))
+                    throw new IOException("Текущий носитель не поддерживает стирание.");
+
+                eraser.Recorder = recorder;
+                eraser.ClientName = ClientName;
+                eraser.FullErase = request.FullErase;
+                eraser.Update += discFormatErase_Update;
+                try
+                {
+                    eraser.EraseMedia();
+                }
+                finally
+                {
+                    eraser.Update -= discFormatErase_Update;
+                }
+
+                if (request.EjectMedia)
+                    e.Result = TryEjectMedia(recorder);
             }
             finally
             {
-                if (discRecorder != null)
-                    Marshal.ReleaseComObject(discRecorder);
-                if (discFormatErase != null)
-                    Marshal.ReleaseComObject(discFormatErase);
+                if (eraser != null)
+                    Marshal.ReleaseComObject(eraser);
+                if (recorder != null)
+                    Marshal.ReleaseComObject(recorder);
             }
         }
-        // Событие обновления прогресса
-        private void discFormatErase_Update([In, MarshalAs(UnmanagedType.IDispatch)] object sender, int elapsedSeconds, int estimatedTotalSeconds)
+
+        private void discFormatErase_Update(object sender, int elapsedSeconds, int estimatedTotalSeconds)
         {
-            // подсчет процентов
-            int percent = elapsedSeconds * 100 / estimatedTotalSeconds;
-            // сообщить обратно о прогрессе
+            int percent = 0;
+            if (estimatedTotalSeconds > 0 && elapsedSeconds > 0)
+                percent = (int)Math.Min(100L, (elapsedSeconds * 100L) / estimatedTotalSeconds);
             backgroundFormatWorker.ReportProgress(percent);
         }
-        // Событие изменения прогресса
+
         private void backgroundFormatWorker_ProgressChanged(object sender, ProgressChangedEventArgs e)
         {
             formatProgressBar.Value = e.ProgressPercentage;
             labelFormatStatusText.Text = "Форматирование " + e.ProgressPercentage + "%...";
         }
-        // Завершения процесса форматирования диска
+
         private void backgroundFormatWorker_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
-            if (e.Result == null || (int)e.Result != 0)
-                labelFormatStatusText.Text = "Ошибка форматирования диска.";
-            else
-                labelFormatStatusText.Text = "Форматирование диска успешно завершено.";
-
             formatProgressBar.Value = 0;
             m_isFormatting = false;
             EnableFormatUI(true);
+            ResetCapacity();
+
+            ShowOperationResult(e, labelFormatStatusText, "Форматирование диска успешно завершено.",
+                "Ошибка форматирования диска.", "Стирание отменено.");
         }
+
         #endregion
         // Процесс сканирования диска
         #region
-        // Событие нажатия кнопки сканирования диска
         private void buttonDetectMedia_Click(object sender, EventArgs e)
         {
-            // Проверка на выбранное устройство
-            int index = devicesComboBox.SelectedIndex;
-            if (index == -1)
+            ResetCapacity();
+            if (devicesComboBox.SelectedIndex < 0)
                 return;
 
-            IDiscRecorder2 discRecorder = (IDiscRecorder2)devicesComboBox.Items[index];
-            MsftFileSystemImage fileSystemImage = null;
-            MsftDiscFormat2Data discFormatData = null;
-
+            IDiscRecorder2 recorder = (IDiscRecorder2)devicesComboBox.SelectedItem;
+            MsftFileSystemImage image = null;
+            MsftDiscFormat2Data writer = null;
             try
             {
-                // Создать IDiscFormat2Data
-                discFormatData = new MsftDiscFormat2Data();
-                if (discFormatData.IsCurrentMediaSupported(discRecorder) == false)
+                writer = new MsftDiscFormat2Data();
+                if (!writer.IsCurrentMediaSupported(recorder))
                 {
-                    labelMediaType.Text = "Устройство не поддерживается.";
-                    m_totalDiscSize = 0;
+                    labelMediaType.Text = "Носитель не поддерживает запись.";
                     return;
                 }
-                else
-                {
-                    // Получить тип физического устройства
-                    discFormatData.Recorder = discRecorder;
-                    IMAPI_MEDIA_PHYSICAL_TYPE mediaType = discFormatData.CurrentPhysicalMediaType;
-                    labelMediaType.Text = GetMediaTypeString(mediaType);
 
-                    // Файловая система
-                    fileSystemImage = new MsftFileSystemImage();
-                    fileSystemImage.ChooseImageDefaultsForMediaType(mediaType);
-
-                    // Провека закрытой сесси на диске
-                    if (discFormatData.MediaHeuristicallyBlank == false)
-                    {
-                        fileSystemImage.MultisessionInterfaces = discFormatData.MultisessionInterfaces;
-                        fileSystemImage.ImportFileSystem();
-                    }
-
-                    // Размер диска
-                    Int64 freeMediaBlocks = fileSystemImage.FreeMediaBlocks;
-                    m_totalDiscSize = 2048 * freeMediaBlocks;
-                }
+                writer.Recorder = recorder;
+                image = new MsftFileSystemImage();
+                ConfigureFileSystemImage(image, recorder, writer);
+                m_totalDiscSize = 2048L * image.FreeMediaBlocks;
+                labelMediaType.Text = GetMediaTypeString(writer.CurrentPhysicalMediaType);
+                UpdateCapacity();
             }
-            catch (COMException exception)
+            catch (COMException ex)
             {
-                MessageBox.Show(this, exception.Message, "Ошибка сканирования диска.", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ResetCapacity();
+                MessageBox.Show(this, ex.Message, "Ошибка сканирования диска", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
-                if (discFormatData != null)
-                    Marshal.ReleaseComObject(discFormatData);
-                if (fileSystemImage != null)
-                    Marshal.ReleaseComObject(fileSystemImage);
+                if (image != null)
+                    Marshal.ReleaseComObject(image);
+                if (writer != null)
+                    Marshal.ReleaseComObject(writer);
             }
+        }
 
+        private void ResetCapacity()
+        {
+            m_totalDiscSize = 0;
+            labelMediaType.Text = string.Empty;
             UpdateCapacity();
         }
-        // Обновить прогресс вместимости на диске
+
         private void UpdateCapacity()
         {
-            // Максимальный размер диска
-            if (m_totalDiscSize == 0)
+            if (m_totalDiscSize <= 0)
             {
-                labelTotalSize.Text = "0MB";
+                labelTotalSize.Text = "—";
+                progressBarCapacity.Value = 0;
+                progressBarCapacity.ForeColor = SystemColors.Highlight;
                 return;
             }
 
-            if (m_totalDiscSize < 1000000000)
-                labelTotalSize.Text = (m_totalDiscSize / 1000000).ToString() + "MB";
+            if (m_totalDiscSize < 1000000000L)
+                labelTotalSize.Text = (m_totalDiscSize / 1000000.0).ToString("0.#") + " MB";
             else
-                labelTotalSize.Text = (m_totalDiscSize / 1000000000).ToString() + "GB";
+                labelTotalSize.Text = (m_totalDiscSize / 1000000000.0).ToString("0.##") + " GB";
 
-            // Посчитать размер файлов
-            Int64 totalDiskSize = 0;
-            for (int i = 0; i < listBoxFiles.Items.Count; i++)
-                totalDiskSize += ((IDiskItem)listBoxFiles.Items[i]).SizeOnDisc;
+            long totalSize = 0;
+            foreach (IDiskItem item in listBoxFiles.Items)
+                totalSize += item.SizeOnDisc;
 
-            if (totalDiskSize == 0)
-            {
-                progressBarCapacity.Value = 0;
-                progressBarCapacity.ForeColor = SystemColors.Highlight;
-            }
-            else
-            {
-                int percent = (int)((totalDiskSize * 100) / m_totalDiscSize);
-                if (percent > 100)
-                {
-                    progressBarCapacity.Value = 100;
-                    progressBarCapacity.ForeColor = Color.Red;
-                }
-                else
-                {
-                    progressBarCapacity.Value = percent;
-                    progressBarCapacity.ForeColor = SystemColors.Highlight;
-                }
-            }
+            progressBarCapacity.Value = (int)Math.Min(100.0, totalSize * 100.0 / m_totalDiscSize);
+            progressBarCapacity.ForeColor = totalSize > m_totalDiscSize ? Color.Red : SystemColors.Highlight;
         }
+
         #endregion
         
     }

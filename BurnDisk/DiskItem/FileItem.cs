@@ -2,7 +2,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
-using System.Windows.Forms;
 using IMAPI2.Interop;
 using System.Drawing;
 
@@ -62,7 +61,7 @@ namespace IMAPI2.DiskItem
             {
                 if (m_fileLength > 0)
                 {
-                    return ((m_fileLength / m_SectorSize) + 1) * m_SectorSize;
+                    return (((m_fileLength - 1) / m_SectorSize) + 1) * m_SectorSize;
                 }
                 return 0;
             }
@@ -107,30 +106,22 @@ namespace IMAPI2.DiskItem
         /// <summary>
         /// Добавление в корневую директорию для записи
         /// </summary>
-        public bool AddToFileSystem(IFsiDirectoryItem rootItem)
+        public void AddToFileSystem(IFsiDirectoryItem rootItem)
         {
             IStream stream = null;
             try
             {
                 Win32.SHCreateStreamOnFile(m_path, Win32.STGM_READ | Win32.STGM_SHARE_DENY_WRITE, ref stream);
+                if (stream == null)
+                    throw new IOException("Не удалось открыть файл для чтения.");
 
-                if (stream != null)
-                {
-                    rootItem.AddFile(m_displayName, stream);
-                    return true;
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message, "Ошибка добавления файла", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                rootItem.AddFile(m_displayName, stream);
             }
             finally
             {
                 if (stream != null)
-                    Marshal.FinalReleaseComObject(stream);
+                    Marshal.ReleaseComObject(stream);
             }
-
-            return false;
         }
 
         /// <summary>

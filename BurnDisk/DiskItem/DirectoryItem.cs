@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Windows.Forms;
 using IMAPI2.Interop;
 using System.Drawing;
 
@@ -113,18 +112,9 @@ namespace IMAPI2.DiskItem
         /// <summary>
         /// Добавление в корневую директорию для записи
         /// </summary>
-        public bool AddToFileSystem(IFsiDirectoryItem rootItem)
+        public void AddToFileSystem(IFsiDirectoryItem rootItem)
         {
-            try
-            {
-                rootItem.AddTree(m_path, true);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message, "Ошибка добавления папки", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return false;
-            }
+            rootItem.AddTree(m_path, true);
         }
 
         /// <summary>
