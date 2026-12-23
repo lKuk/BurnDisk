@@ -14,6 +14,11 @@ namespace BurnDisk
         private static readonly Color LineColor = Color.FromArgb(166, 183, 203);
         private static readonly Color AccentColor = Color.FromArgb(5, 76, 222);
         private static readonly Color DangerColor = Color.FromArgb(181, 24, 40);
+        private const int Inset = 16;
+        private const int Gap = 12;
+        private const int SmallGap = 8;
+        private const int HeadingHeight = 44;
+        private const int FooterHeight = 84;
 
         private IContainer components;
         private Font interfaceFont;
@@ -75,8 +80,8 @@ namespace BurnDisk
             components.Add(backgroundFormatWorker);
 
             TableLayoutPanel layout = Column();
-            layout.Padding = new Padding(12, 12, 12, 0);
-            AddRow(layout, BuildDriveBar(), SizeType.Absolute, 49);
+            layout.Padding = new Padding(Inset, Gap, Inset, 0);
+            AddRow(layout, BuildDriveBar(), SizeType.Absolute, 48);
             AddRow(layout, BuildNavigation(), SizeType.Absolute, 48);
 
             Panel host = new Panel();
@@ -101,7 +106,7 @@ namespace BurnDisk
             toolbar.ColumnCount = 4;
             toolbar.RowCount = 1;
             toolbar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            toolbar.Padding = new Padding(13, 0, 0, 0);
+            toolbar.Padding = new Padding(Inset, 0, 0, 0);
             toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88));
             toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
             toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -110,7 +115,8 @@ namespace BurnDisk
 
             devicesComboBox = Dropdown("Привод");
             devicesComboBox.FormattingEnabled = true;
-            devicesComboBox.Margin = new Padding(0, 8, 18, 0);
+            devicesComboBox.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            devicesComboBox.Margin = new Padding(0, 0, Gap, 0);
             devicesComboBox.SelectedIndexChanged += devicesComboBox_SelectedIndexChanged;
             devicesComboBox.Format += devicesComboBox_Format;
             toolbar.Controls.Add(devicesComboBox, 1, 0);
@@ -118,11 +124,11 @@ namespace BurnDisk
             mediaBadge = new MediaBadge();
             mediaBadge.Text = "Нет привода";
             mediaBadge.Font = Font;
-            mediaBadge.Dock = DockStyle.Fill;
             mediaBadge.AutoSize = true;
+            mediaBadge.Anchor = AnchorStyles.Left;
             mediaBadge.TextAlign = ContentAlignment.MiddleCenter;
-            mediaBadge.Margin = new Padding(0, 8, 0, 8);
-            mediaBadge.Padding = new Padding(10, 0, 10, 0);
+            mediaBadge.Margin = Padding.Empty;
+            mediaBadge.Padding = new Padding(Gap, 6, Gap, 6);
             toolbar.Controls.Add(mediaBadge, 2, 0);
             return toolbar;
         }
@@ -131,12 +137,13 @@ namespace BurnDisk
         {
             TableLayoutPanel page = Column();
             TableLayoutPanel columns = TwoColumns();
+            columns.Margin = new Padding(0, 0, 0, Inset);
 
             TableLayoutPanel queue = Card();
-            AddRow(queue, Heading("Файлы для записи", titleFont), SizeType.Absolute, 43);
+            AddRow(queue, Heading("Файлы для записи", titleFont), SizeType.Absolute, HeadingHeight);
             TableLayoutPanel commands = new TableLayoutPanel();
             commands.Dock = DockStyle.Fill;
-            commands.Margin = new Padding(0, 0, 0, 10);
+            commands.Margin = new Padding(0, 0, 0, Gap);
             commands.ColumnCount = 3;
             commands.RowCount = 1;
             commands.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36));
@@ -153,10 +160,13 @@ namespace BurnDisk
             buttonAddFile.Dock = DockStyle.Fill;
             buttonAddDirectory.Dock = DockStyle.Fill;
             buttonRemove.Dock = DockStyle.Fill;
+            buttonAddFile.Margin = new Padding(0, 0, Gap, 0);
+            buttonAddDirectory.Margin = buttonAddFile.Margin;
+            buttonRemove.Margin = Padding.Empty;
             commands.Controls.Add(buttonAddFile, 0, 0);
             commands.Controls.Add(buttonAddDirectory, 1, 0);
             commands.Controls.Add(buttonRemove, 2, 0);
-            AddRow(queue, commands, SizeType.Absolute, 52);
+            AddRow(queue, commands, SizeType.Absolute, 42 + Gap);
 
             fileQueue = new ListView();
             fileQueue.AccessibleName = "Файлы для записи";
@@ -192,7 +202,7 @@ namespace BurnDisk
 
             dropTarget = Heading("", Font);
             dropTarget.AccessibleName = "Перетащите файлы и папки сюда";
-            dropTarget.Margin = new Padding(0, 12, 0, 0);
+            dropTarget.Margin = new Padding(0, Gap, 0, 0);
             dropTarget.TextAlign = ContentAlignment.MiddleCenter;
             dropTarget.ForeColor = MutedColor;
             dropTarget.Paint += DrawDropBorder;
@@ -201,41 +211,46 @@ namespace BurnDisk
             columns.Controls.Add(queue, 0, 0);
 
             TableLayoutPanel settings = Card();
-            settings.Margin = new Padding(14, 0, 0, 0);
-            AddRow(settings, Heading("Параметры записи", titleFont), SizeType.Absolute, 43);
-            AddRow(settings, Heading("Метка диска", Font), SizeType.Absolute, 28);
+            AddRow(settings, Heading("Параметры записи", titleFont), SizeType.Absolute, HeadingHeight);
+            AddRow(settings, Heading("Метка диска", Font), SizeType.Absolute, 24);
             textBoxLabel = new TextBox();
             textBoxLabel.AccessibleName = "Метка диска";
             textBoxLabel.BorderStyle = BorderStyle.None;
-            textBoxLabel.Dock = DockStyle.Top;
+            textBoxLabel.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            textBoxLabel.Margin = Padding.Empty;
             Surface volumeField = new Surface(Color.White, LineColor, 5);
-            volumeField.Dock = DockStyle.Fill;
-            volumeField.Margin = new Padding(0, 0, 0, 9);
-            volumeField.Padding = new Padding(10, 7, 10, 6);
-            volumeField.Controls.Add(textBoxLabel);
+            volumeField.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            volumeField.Margin = Padding.Empty;
+            volumeField.Padding = new Padding(10, 2, 10, 2);
+            TableLayoutPanel editor = Column();
+            AddRow(editor, textBoxLabel, SizeType.Percent, 100);
+            volumeField.Controls.Add(editor);
             volumeField.Click += delegate { textBoxLabel.Focus(); };
             textBoxLabel.GotFocus += delegate { volumeField.Invalidate(); };
             textBoxLabel.LostFocus += delegate { volumeField.Invalidate(); };
-            AddRow(settings, volumeField, SizeType.Absolute, 44);
-            AddRow(settings, Heading("Проверка", Font), SizeType.Absolute, 29);
             comboBoxVerification = Dropdown("Проверка");
+            comboBoxVerification.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            volumeField.Height = comboBoxVerification.PreferredHeight;
+            comboBoxVerification.SizeChanged += delegate { volumeField.Height = comboBoxVerification.Height; };
+            AddRow(settings, volumeField, SizeType.Absolute, 40);
+            AddRow(settings, new Panel(), SizeType.Absolute, SmallGap);
+            AddRow(settings, Heading("Проверка", Font), SizeType.Absolute, 24);
             comboBoxVerification.Items.AddRange(new object[] { "Без проверки", "Быстрая", "Полная" });
             comboBoxVerification.SelectedIndex = 0;
             comboBoxVerification.SelectedIndexChanged += comboBoxVerification_SelectedIndexChanged;
-            AddRow(settings, comboBoxVerification, SizeType.Absolute, 48);
+            AddRow(settings, comboBoxVerification, SizeType.Absolute, 40);
+            AddRow(settings, new Panel(), SizeType.Absolute, SmallGap);
 
             checkBoxCloseMedia = Check("Запретить дозапись");
             checkBoxEject = Check("Извлечь после записи");
             AddRow(settings, checkBoxCloseMedia, SizeType.Absolute, 30);
             AddRow(settings, checkBoxEject, SizeType.Absolute, 30);
             AddRow(settings, new Panel(), SizeType.Percent, 100);
-            columns.Controls.Add(settings, 1, 0);
+            columns.Controls.Add(settings, 2, 0);
             AddRow(page, columns, SizeType.Percent, 100);
 
             TableLayoutPanel footer = OperationFooter(out buttonBurn, "Записать диск", AccentColor, true);
             buttonBurn.Click += buttonBurn_Click;
-            TableLayoutPanel meters = Column();
-            meters.Margin = new Padding(0, 0, 0, 0);
             TableLayoutPanel capacity = new TableLayoutPanel();
             capacity.Dock = DockStyle.Fill;
             capacity.Margin = Padding.Empty;
@@ -247,10 +262,10 @@ namespace BurnDisk
             capacity.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             labelTotalSize = Heading("", actionFont);
             labelTotalSize.AutoSize = true;
-            labelTotalSize.Margin = new Padding(0, 0, 13, 0);
+            labelTotalSize.Margin = new Padding(0, 0, Gap, 0);
             labelRemainingSpace = Heading("", Font);
             labelRemainingSpace.AutoSize = true;
-            labelRemainingSpace.Margin = new Padding(13, 0, 0, 0);
+            labelRemainingSpace.Margin = new Padding(Gap, 0, 0, 0);
             progressBarCapacity = new Meter("Заполнение носителя");
             progressBarCapacity.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             progressBarCapacity.Height = 15;
@@ -260,20 +275,11 @@ namespace BurnDisk
             statusProgressBar = new Meter("Ход записи");
             labelStatusText = Heading("", Font);
             labelStatusText.ForeColor = MutedColor;
-            AddRow(meters, capacity, SizeType.Percent, 100);
-            AddRow(meters, labelStatusText, SizeType.Absolute, 0);
-            AddRow(meters, statusProgressBar, SizeType.Absolute, 0);
-            labelStatusText.TextChanged += delegate
-            {
-                meters.RowStyles[1].Height = labelStatusText.Text.Length == 0 ? 0 : labelStatusText.Font.Height + 4;
-            };
-            statusProgressBar.VisibleChanged += delegate
-            {
-                meters.RowStyles[2].Height = statusProgressBar.Visible ? 8 : 0;
-            };
+            TableLayoutPanel status = StatusLine(labelStatusText, statusProgressBar);
             statusProgressBar.Visible = false;
-            footer.Controls.Add(meters, 0, 0);
-            AddRow(page, footer, SizeType.Absolute, 82);
+            footer.Controls.Add(capacity, 0, 0);
+            footer.Controls.Add(status, 0, 1);
+            AddRow(page, footer, SizeType.Absolute, FooterHeight);
 
             return page;
         }
@@ -283,7 +289,7 @@ namespace BurnDisk
             TableLayoutPanel page = Column();
             TableLayoutPanel columns = TwoColumns();
             TableLayoutPanel medium = Card();
-            AddRow(medium, Heading("Носитель", titleFont), SizeType.Absolute, 36);
+            AddRow(medium, Heading("Носитель", titleFont), SizeType.Absolute, HeadingHeight);
             eraseMediaType = Heading("", titleFont);
             eraseMediaDetails = Heading("", Font);
             eraseMediaState = Heading("", Font);
@@ -294,37 +300,33 @@ namespace BurnDisk
             columns.Controls.Add(medium, 0, 0);
 
             TableLayoutPanel settings = Card();
-            settings.Margin = new Padding(14, 0, 0, 0);
-            AddRow(settings, Heading("Параметры стирания", titleFont), SizeType.Absolute, 36);
-            radioQuickErase = new RadioButton();
+            AddRow(settings, Heading("Параметры стирания", titleFont), SizeType.Absolute, HeadingHeight);
+            radioQuickErase = new StyledRadioButton();
             radioQuickErase.Text = "Быстрое";
             radioQuickErase.Dock = DockStyle.Fill;
             radioQuickErase.Margin = Padding.Empty;
             radioQuickErase.Checked = true;
-            radioFullErase = new RadioButton();
+            radioFullErase = new StyledRadioButton();
             radioFullErase.Text = "Полное";
             radioFullErase.Dock = DockStyle.Fill;
             radioFullErase.Margin = Padding.Empty;
             checkBoxEjectFormat = Check("Извлечь после стирания");
             AddRow(settings, radioQuickErase, SizeType.Absolute, 30);
             AddRow(settings, radioFullErase, SizeType.Absolute, 30);
-            AddRow(settings, checkBoxEjectFormat, SizeType.Absolute, 38);
+            AddRow(settings, checkBoxEjectFormat, SizeType.Absolute, 30);
             AddRow(settings, new Panel(), SizeType.Percent, 100);
-            columns.Controls.Add(settings, 1, 0);
+            columns.Controls.Add(settings, 2, 0);
             AddRow(page, columns, SizeType.Absolute, 199);
             AddRow(page, new Panel(), SizeType.Percent, 100);
 
             TableLayoutPanel footer = OperationFooter(out buttonFormat, "Стереть диск", DangerColor, false);
-            TableLayoutPanel progress = Column();
             labelFormatStatusText = Heading("", actionFont);
             labelFormatStatusText.ForeColor = MutedColor;
             formatProgressBar = new Meter("Ход стирания");
             formatProgressBar.Visible = false;
-            AddRow(progress, labelFormatStatusText, SizeType.Absolute, 28);
-            AddRow(progress, formatProgressBar, SizeType.Absolute, 12);
-            footer.Controls.Add(progress, 0, 0);
+            footer.Controls.Add(StatusLine(labelFormatStatusText, formatProgressBar), 0, 1);
             buttonFormat.Click += buttonFormat_Click;
-            AddRow(page, footer, SizeType.Absolute, 72);
+            AddRow(page, footer, SizeType.Absolute, FooterHeight);
             return page;
         }
 
@@ -333,7 +335,7 @@ namespace BurnDisk
             TableLayoutPanel page = Column();
             TableLayoutPanel columns = TwoColumns();
             TableLayoutPanel medium = Card();
-            AddRow(medium, Heading("Носитель", titleFont), SizeType.Absolute, 36);
+            AddRow(medium, Heading("Носитель", titleFont), SizeType.Absolute, HeadingHeight);
             labelMediaType = Heading("", titleFont);
             mediaDetails = Heading("", Font);
             labelMediaState = Heading("", Font);
@@ -344,18 +346,17 @@ namespace BurnDisk
             columns.Controls.Add(medium, 0, 0);
 
             TableLayoutPanel formats = Card();
-            formats.Margin = new Padding(14, 0, 0, 0);
-            AddRow(formats, Heading("Форматы привода", titleFont), SizeType.Absolute, 36);
+            AddRow(formats, Heading("Форматы привода", titleFont), SizeType.Absolute, HeadingHeight);
             supportedMediaLabel = Heading("—", Font);
             supportedMediaLabel.AutoEllipsis = false;
             supportedMediaLabel.TextAlign = ContentAlignment.TopLeft;
             AddRow(formats, supportedMediaLabel, SizeType.Percent, 100);
-            columns.Controls.Add(formats, 1, 0);
+            columns.Controls.Add(formats, 2, 0);
             AddRow(page, columns, SizeType.Absolute, 199);
             AddRow(page, new Panel(), SizeType.Percent, 100);
             TableLayoutPanel footer = OperationFooter(out buttonDetectMedia, "Обновить", AccentColor, false);
             buttonDetectMedia.Click += buttonDetectMedia_Click;
-            AddRow(page, footer, SizeType.Absolute, 60);
+            AddRow(page, footer, SizeType.Absolute, FooterHeight);
             return page;
         }
 
@@ -376,8 +377,8 @@ namespace BurnDisk
                 dialog.AutoScaleDimensions = new SizeF(8F, 18F);
                 dialog.ClientSize = new Size(520, 200);
                 TableLayoutPanel layout = Column();
-                layout.Padding = new Padding(23, 12, 21, 12);
-                AddRow(layout, Heading("Стереть диск?", titleFont), SizeType.Absolute, 39);
+                layout.Padding = new Padding(24, Gap, 24, Gap);
+                AddRow(layout, Heading("Стереть диск?", titleFont), SizeType.Absolute, HeadingHeight);
                 TableLayoutPanel warning = new TableLayoutPanel();
                 warning.Dock = DockStyle.Fill;
                 warning.Margin = Padding.Empty;
@@ -388,9 +389,10 @@ namespace BurnDisk
                 warning.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
                 Panel icon = new Panel();
                 icon.Dock = DockStyle.Fill;
+                icon.Margin = Padding.Empty;
                 icon.Paint += delegate(object sender, PaintEventArgs e)
                 {
-                    Rectangle bounds = new Rectangle(3, (icon.Height - 36) / 2, 36, 36);
+                    Rectangle bounds = new Rectangle(0, (icon.Height - 36) / 2, 36, 36);
                     e.Graphics.DrawIcon(SystemIcons.Warning, bounds);
                 };
                 warning.Controls.Add(icon, 0, 0);
@@ -403,13 +405,15 @@ namespace BurnDisk
                 Panel separator = new Panel();
                 separator.Dock = DockStyle.Fill;
                 separator.BackColor = LineColor;
-                separator.Margin = new Padding(0, 0, 0, 9);
-                AddRow(layout, separator, SizeType.Absolute, 10);
+                separator.Margin = new Padding(0, 0, 0, Gap);
+                AddRow(layout, separator, SizeType.Absolute, 1 + Gap);
 
                 FlowLayoutPanel commands = CommandRow(true);
                 Button erase = ActionButton("Стереть диск", 145, DangerColor, true);
+                erase.Margin = Padding.Empty;
                 erase.DialogResult = DialogResult.Yes;
                 Button cancel = ActionButton("Отмена", 113, MutedColor, false);
+                cancel.Margin = new Padding(0, 0, Gap, 0);
                 cancel.DialogResult = DialogResult.Cancel;
                 commands.Controls.Add(erase);
                 commands.Controls.Add(cancel);
@@ -464,7 +468,6 @@ namespace BurnDisk
         private Control BuildNavigation()
         {
             FlowLayoutPanel strip = CommandRow(false);
-            strip.Padding = new Padding(3, 0, 0, 0);
             strip.Paint += delegate(object sender, PaintEventArgs e)
             {
                 using (Pen edge = new Pen(LineColor))
@@ -479,7 +482,7 @@ namespace BurnDisk
                 button.Font = actionFont;
                 button.AccessibleRole = AccessibleRole.PageTab;
                 button.Size = new Size(108 + 15 * i, 48);
-                button.Margin = new Padding(0, 0, 5, 0);
+                button.Margin = new Padding(0, 0, SmallGap, 0);
                 int index = i;
                 button.Click += delegate { SelectPage(index); };
                 navigation[i] = button;
@@ -492,7 +495,7 @@ namespace BurnDisk
         {
             Panel page = new Panel();
             page.Dock = DockStyle.Fill;
-            page.Padding = new Padding(0, 16, 0, 0);
+            page.Padding = new Padding(0, Inset, 0, 0);
             page.Visible = false;
             page.Controls.Add(contents);
             return page;
@@ -510,13 +513,14 @@ namespace BurnDisk
             summary.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             Panel icon = new Panel();
             icon.Dock = DockStyle.Fill;
+            icon.Margin = Padding.Empty;
             icon.Paint += delegate(object sender, PaintEventArgs e)
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 int side = Math.Min(64, Math.Min(icon.Width, icon.Height) - 6);
                 if (side <= 0)
                     return;
-                int x = 3;
+                int x = 0;
                 int y = (icon.Height - side) / 2;
                 using (SolidBrush fill = new SolidBrush(Color.FromArgb(230, 240, 253)))
                 using (Pen outline = new Pen(AccentColor, 1.8F))
@@ -551,9 +555,14 @@ namespace BurnDisk
                 if (e.ColumnIndex == 0)
                     e.Graphics.DrawLine(line, e.Bounds.Right - 1, e.Bounds.Top, e.Bounds.Right - 1, e.Bounds.Bottom);
             }
-            Rectangle text = Rectangle.Inflate(e.Bounds, -12, 0);
+            Rectangle text = Rectangle.Inflate(e.Bounds, -Gap, 0);
+            if (e.ColumnIndex == 0)
+            {
+                text.X += 29;
+                text.Width -= 29;
+            }
             TextRenderer.DrawText(e.Graphics, e.Header.Text, e.Font, text, TextColor,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
         }
 
         private static void DrawFileCell(object sender, DrawListViewSubItemEventArgs e)
@@ -580,7 +589,7 @@ namespace BurnDisk
                     e.Graphics.DrawLine(line, cell.Right - 1, cell.Top, cell.Right - 1, cell.Bottom);
             }
 
-            Rectangle text = Rectangle.Inflate(cell, -12, 0);
+            Rectangle text = Rectangle.Inflate(cell, -Gap, 0);
             if (e.ColumnIndex == 0 && e.Item.ImageIndex >= 0)
             {
                 ImageList icons = queue.SmallImageList;
@@ -591,7 +600,7 @@ namespace BurnDisk
 
             TextRenderer.DrawText(e.Graphics, e.SubItem.Text, queue.Font, text, TextColor,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
-                TextFormatFlags.NoPrefix);
+                TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
             if (e.Item.Focused && queue.Focused)
                 ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(cell, -1, -2), TextColor, background);
         }
@@ -601,8 +610,8 @@ namespace BurnDisk
             Control control = (Control)sender;
             Rectangle edge = Interior(control);
             string prompt = control.AccessibleName;
-            Size textSize = TextRenderer.MeasureText(prompt, control.Font);
-            int left = Math.Max(8, (edge.Width - textSize.Width - 33) / 2);
+            Size textSize = TextRenderer.MeasureText(prompt, control.Font, Size.Empty, TextFormatFlags.NoPadding);
+            int left = Math.Max(SmallGap, (edge.Width - textSize.Width - 31) / 2);
             int middle = edge.Height / 2;
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using (GraphicsPath path = Rounded(edge, 6))
@@ -620,7 +629,8 @@ namespace BurnDisk
             }
             TextRenderer.DrawText(e.Graphics, prompt, control.Font,
                 new Rectangle(left + 31, 0, Math.Max(0, edge.Width - left - 40), edge.Height), MutedColor,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
+                TextFormatFlags.NoPadding);
         }
 
         private static TableLayoutPanel Column()
@@ -646,9 +656,10 @@ namespace BurnDisk
             layout.Dock = DockStyle.Fill;
             layout.Margin = Padding.Empty;
             layout.RowCount = 1;
-            layout.ColumnCount = 2;
+            layout.ColumnCount = 3;
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 63));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Inset));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 37));
             return layout;
         }
@@ -659,7 +670,7 @@ namespace BurnDisk
             card.Dock = DockStyle.Fill;
             card.Margin = Padding.Empty;
             card.BackColor = Color.White;
-            card.Padding = new Padding(17, 12, 17, 15);
+            card.Padding = new Padding(Inset, Gap, Inset, Inset);
             card.ColumnCount = 1;
             card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             return card;
@@ -667,7 +678,7 @@ namespace BurnDisk
 
         private static Label Heading(string text, Font font)
         {
-            Label label = new Label();
+            Label label = new AlignedLabel();
             label.Text = text;
             label.Font = font;
             label.Dock = DockStyle.Fill;
@@ -716,9 +727,10 @@ namespace BurnDisk
             footer.Dock = DockStyle.Fill;
             footer.Margin = Padding.Empty;
             footer.ColumnCount = 2;
-            footer.RowCount = 1;
+            footer.RowCount = 2;
             footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            footer.Padding = new Padding(10, 7, 10, 0);
+            footer.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+            footer.Padding = new Padding(Inset, Inset + 2, Inset, 0);
             footer.Paint += delegate(object sender, PaintEventArgs e)
             {
                 using (Pen edge = new Pen(LineColor))
@@ -729,9 +741,27 @@ namespace BurnDisk
             button = ActionButton(text, 183, color, filled);
             button.Height = 43;
             button.Anchor = AnchorStyles.Right;
-            button.Margin = new Padding(18, 0, 0, 0);
+            button.Margin = new Padding(Inset, 0, 0, 0);
             footer.Controls.Add(button, 1, 0);
             return footer;
+        }
+
+        private static TableLayoutPanel StatusLine(Label caption, Meter meter)
+        {
+            TableLayoutPanel status = new TableLayoutPanel();
+            status.Dock = DockStyle.Fill;
+            status.Margin = Padding.Empty;
+            status.ColumnCount = 2;
+            status.RowCount = 1;
+            status.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+            status.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+            status.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            meter.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            meter.Height = 6;
+            meter.Margin = new Padding(Gap, 0, 0, 0);
+            status.Controls.Add(caption, 0, 0);
+            status.Controls.Add(meter, 1, 0);
+            return status;
         }
 
         private Button ActionButton(string text, int width, Color color, bool filled)
@@ -745,7 +775,7 @@ namespace BurnDisk
             button.Text = text;
             button.Font = filled ? actionFont : Font;
             button.Size = new Size(width, 41);
-            button.Margin = new Padding(0, 0, text == "Удалить" ? 0 : 11, 0);
+            button.Margin = Padding.Empty;
             return button;
         }
 
@@ -826,6 +856,30 @@ namespace BurnDisk
                 PaintSurface(e.Graphics, Interior(this), Color.FromArgb(219, 232, 249), LineColor, 5);
                 TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, TextColor,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            }
+        }
+
+        private sealed class AlignedLabel : Label
+        {
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                if (Text.Length == 0 || SystemInformation.HighContrast)
+                {
+                    base.OnPaint(e);
+                    return;
+                }
+
+                TextFormatFlags flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+                if (AutoEllipsis)
+                    flags |= TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
+                else
+                    flags |= TextFormatFlags.WordBreak;
+                if (TextAlign == ContentAlignment.MiddleLeft)
+                    flags |= TextFormatFlags.VerticalCenter;
+
+                Rectangle bounds = new Rectangle(Padding.Left, Padding.Top,
+                    Math.Max(0, ClientSize.Width - Padding.Horizontal), Math.Max(0, ClientSize.Height - Padding.Vertical));
+                TextRenderer.DrawText(e.Graphics, Text, Font, bounds, ForeColor, flags);
             }
         }
 
@@ -943,23 +997,53 @@ namespace BurnDisk
                     base.OnPaint(e);
                     return;
                 }
-                e.Graphics.Clear(BackColor);
-                int size = Math.Max(15, Font.Height - 2);
-                Rectangle box = new Rectangle(0, (Height - size) / 2, size, size);
-                PaintSurface(e.Graphics, box, Checked && Enabled ? AccentColor : Color.White,
-                    Enabled ? MutedColor : LineColor, 3);
-                if (Checked)
-                {
-                    using (Pen mark = new Pen(Enabled ? Color.White : MutedColor, 1.8F))
-                        e.Graphics.DrawLines(mark, new Point[] { new Point(box.X + 3, box.Y + size / 2),
-                            new Point(box.X + size / 2 - 1, box.Bottom - 4), new Point(box.Right - 3, box.Y + 4) });
-                }
-                Rectangle text = new Rectangle(box.Right + 9, 0, Math.Max(0, Width - box.Right - 11), Height);
-                TextRenderer.DrawText(e.Graphics, Text, Font, text, Enabled ? TextColor : MutedColor,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                PaintChoice(this, e.Graphics, Checked, false);
                 if (Focused && ShowFocusCues)
                     ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -1, -3));
             }
+        }
+
+        private sealed class StyledRadioButton : RadioButton
+        {
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                if (SystemInformation.HighContrast)
+                {
+                    base.OnPaint(e);
+                    return;
+                }
+                PaintChoice(this, e.Graphics, Checked, true);
+                if (Focused && ShowFocusCues)
+                    ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -1, -3));
+            }
+        }
+
+        private static void PaintChoice(Control option, Graphics graphics, bool selected, bool radio)
+        {
+            graphics.Clear(option.BackColor);
+            int size = Math.Max(15, option.Font.Height - 2);
+            Rectangle box = new Rectangle(0, (option.Height - size) / 2, size, size);
+            Color edge = !option.Enabled ? LineColor : (selected ? AccentColor : MutedColor);
+            PaintSurface(graphics, box, selected && !radio && option.Enabled ? AccentColor : Color.White,
+                edge, radio ? size / 2 : 3);
+
+            if (selected && radio)
+            {
+                using (SolidBrush spot = new SolidBrush(option.Enabled ? AccentColor : MutedColor))
+                    graphics.FillEllipse(spot, Rectangle.Inflate(box, -4, -4));
+            }
+            else if (selected)
+            {
+                using (Pen mark = new Pen(option.Enabled ? Color.White : MutedColor, 1.8F))
+                    graphics.DrawLines(mark, new Point[] { new Point(box.X + 3, box.Y + size / 2),
+                        new Point(box.X + size / 2 - 1, box.Bottom - 4), new Point(box.Right - 3, box.Y + 4) });
+            }
+
+            int textLeft = box.Right + SmallGap;
+            TextRenderer.DrawText(graphics, option.Text, option.Font,
+                new Rectangle(textLeft, 0, Math.Max(0, option.Width - textLeft), option.Height),
+                option.Enabled ? TextColor : MutedColor, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         }
 
         private sealed class ActionControl : Button
