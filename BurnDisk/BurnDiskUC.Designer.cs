@@ -1,602 +1,1121 @@
-﻿namespace BurnDisk
+﻿using System;
+using System.ComponentModel;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace BurnDisk
 {
     partial class BurnDiskUC
     {
-        /// <summary>
-        /// Required designer variable.
-        /// </summary>
-        private System.ComponentModel.IContainer components = null;
+        private static readonly Color CanvasColor = Color.FromArgb(237, 244, 251);
+        private static readonly Color TextColor = Color.FromArgb(23, 37, 56);
+        private static readonly Color MutedColor = Color.FromArgb(75, 91, 112);
+        private static readonly Color LineColor = Color.FromArgb(166, 183, 203);
+        private static readonly Color AccentColor = Color.FromArgb(5, 76, 222);
+        private static readonly Color DangerColor = Color.FromArgb(181, 24, 40);
 
+        private IContainer components;
+        private Font interfaceFont;
+        private Font titleFont;
+        private Font actionFont;
+        private ComboBox devicesComboBox;
+        private Label supportedMediaLabel, mediaBadge, labelMediaType, mediaDetails, labelMediaState;
+        private Label eraseMediaType, eraseMediaDetails, eraseMediaState;
+        private Label labelTotalSize, labelRemainingSpace, labelStatusText, labelFormatStatusText;
+        private BackgroundWorker backgroundBurnWorker, backgroundFormatWorker;
+        private FolderBrowserDialog folderBrowserDialog;
+        private OpenFileDialog openFileDialog;
+        private Button buttonFormat, buttonBurn, buttonDetectMedia;
+        private Button buttonRemove, buttonAddDirectory, buttonAddFile;
+        private Panel[] pages;
+        private NavigationButton[] navigation;
+        private int currentPage = -1;
+        private CheckBox checkBoxEject, checkBoxCloseMedia, checkBoxEjectFormat;
+        private RadioButton radioQuickErase, radioFullErase;
+        private TextBox textBoxLabel;
+        private ComboBox comboBoxVerification;
+        private ListView fileQueue;
+        private Label dropTarget;
+        private Meter progressBarCapacity, statusProgressBar, formatProgressBar;
 
-        #region Windows Form Designer generated code
-
-        /// <summary>
-        /// Required method for Designer support - do not modify
-        /// the contents of this method with the code editor.
-        /// </summary>
         private void InitializeComponent()
         {
-            this.devicesComboBox = new System.Windows.Forms.ComboBox();
-            this.supportedMediaLabel = new System.Windows.Forms.Label();
-            this.backgroundBurnWorker = new System.ComponentModel.BackgroundWorker();
-            this.folderBrowserDialog = new System.Windows.Forms.FolderBrowserDialog();
-            this.openFileDialog = new System.Windows.Forms.OpenFileDialog();
-            this.buttonFormat = new System.Windows.Forms.Button();
-            this.tabControl = new System.Windows.Forms.TabControl();
-            this.tabPageBurn = new System.Windows.Forms.TabPage();
-            this.groupBox4 = new System.Windows.Forms.GroupBox();
-            this.tableLayoutPanel1 = new System.Windows.Forms.TableLayoutPanel();
-            this.buttonAddFile = new System.Windows.Forms.Button();
-            this.listBoxFiles = new System.Windows.Forms.ListBox();
-            this.buttonAddDirectory = new System.Windows.Forms.Button();
-            this.buttonRemove = new System.Windows.Forms.Button();
-            this.groupBox3 = new System.Windows.Forms.GroupBox();
-            this.label2 = new System.Windows.Forms.Label();
-            this.textBoxLabel = new System.Windows.Forms.TextBox();
-            this.checkBoxCloseMedia = new System.Windows.Forms.CheckBox();
-            this.checkBoxEject = new System.Windows.Forms.CheckBox();
-            this.comboBoxVerification = new System.Windows.Forms.ComboBox();
-            this.labelVerification = new System.Windows.Forms.Label();
-            this.groupBox1 = new System.Windows.Forms.GroupBox();
-            this.statusProgressBar = new System.Windows.Forms.ProgressBar();
-            this.labelStatusText = new System.Windows.Forms.Label();
-            this.buttonBurn = new System.Windows.Forms.Button();
-            this.tabPageFormat = new System.Windows.Forms.TabPage();
-            this.groupBox5 = new System.Windows.Forms.GroupBox();
-            this.formatProgressBar = new System.Windows.Forms.ProgressBar();
-            this.checkBoxQuickFormat = new System.Windows.Forms.CheckBox();
-            this.labelFormatStatusText = new System.Windows.Forms.Label();
-            this.checkBoxEjectFormat = new System.Windows.Forms.CheckBox();
-            this.tabPageCheck = new System.Windows.Forms.TabPage();
-            this.groupBox2 = new System.Windows.Forms.GroupBox();
-            this.labelMediaType = new System.Windows.Forms.Label();
-            this.buttonDetectMedia = new System.Windows.Forms.Button();
-            this.label3 = new System.Windows.Forms.Label();
-            this.labelTotalSize = new System.Windows.Forms.Label();
-            this.progressBarCapacity = new System.Windows.Forms.ProgressBar();
-            this.backgroundFormatWorker = new System.ComponentModel.BackgroundWorker();
-            this.label4 = new System.Windows.Forms.Label();
-            this.tableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
-            this.tabControl.SuspendLayout();
-            this.tabPageBurn.SuspendLayout();
-            this.groupBox4.SuspendLayout();
-            this.tableLayoutPanel1.SuspendLayout();
-            this.groupBox3.SuspendLayout();
-            this.groupBox1.SuspendLayout();
-            this.tabPageFormat.SuspendLayout();
-            this.groupBox5.SuspendLayout();
-            this.tabPageCheck.SuspendLayout();
-            this.groupBox2.SuspendLayout();
-            this.tableLayoutPanel.SuspendLayout();
-            this.SuspendLayout();
-            // 
-            // devicesComboBox
-            // 
-            this.devicesComboBox.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.devicesComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.devicesComboBox.FormattingEnabled = true;
-            this.devicesComboBox.Location = new System.Drawing.Point(3, 27);
-            this.devicesComboBox.Name = "devicesComboBox";
-            this.devicesComboBox.Size = new System.Drawing.Size(522, 21);
-            this.devicesComboBox.TabIndex = 1;
-            this.devicesComboBox.SelectedIndexChanged += new System.EventHandler(this.devicesComboBox_SelectedIndexChanged);
-            this.devicesComboBox.Format += new System.Windows.Forms.ListControlConvertEventHandler(this.devicesComboBox_Format);
-            // 
-            // supportedMediaLabel
-            // 
-            this.supportedMediaLabel.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.supportedMediaLabel.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Italic, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
-            this.supportedMediaLabel.ForeColor = System.Drawing.SystemColors.ControlDarkDark;
-            this.supportedMediaLabel.Location = new System.Drawing.Point(3, 49);
-            this.supportedMediaLabel.Name = "supportedMediaLabel";
-            this.supportedMediaLabel.Size = new System.Drawing.Size(522, 16);
-            this.supportedMediaLabel.TabIndex = 3;
-            this.supportedMediaLabel.Text = "supported";
-            this.supportedMediaLabel.Visible = false;
-            // 
-            // backgroundBurnWorker
-            // 
-            this.backgroundBurnWorker.WorkerReportsProgress = true;
-            this.backgroundBurnWorker.WorkerSupportsCancellation = true;
-            this.backgroundBurnWorker.DoWork += new System.ComponentModel.DoWorkEventHandler(this.backgroundBurnWorker_DoWork);
-            this.backgroundBurnWorker.ProgressChanged += new System.ComponentModel.ProgressChangedEventHandler(this.backgroundBurnWorker_ProgressChanged);
-            this.backgroundBurnWorker.RunWorkerCompleted += new System.ComponentModel.RunWorkerCompletedEventHandler(this.backgroundBurnWorker_RunWorkerCompleted);
-            // 
-            // openFileDialog
-            // 
-            this.openFileDialog.Filter = "All Files (*.*)|*.*";
-            // 
-            // buttonFormat
-            // 
-            this.buttonFormat.Location = new System.Drawing.Point(6, 65);
-            this.buttonFormat.Name = "buttonFormat";
-            this.buttonFormat.Size = new System.Drawing.Size(110, 27);
-            this.buttonFormat.TabIndex = 10;
-            this.buttonFormat.Text = "Форматировать";
-            this.buttonFormat.UseVisualStyleBackColor = true;
-            this.buttonFormat.Click += new System.EventHandler(this.buttonFormat_Click);
-            // 
-            // tabControl
-            // 
-            this.tabControl.Controls.Add(this.tabPageBurn);
-            this.tabControl.Controls.Add(this.tabPageFormat);
-            this.tabControl.Controls.Add(this.tabPageCheck);
-            this.tabControl.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.tabControl.ItemSize = new System.Drawing.Size(100, 26);
-            this.tabControl.Location = new System.Drawing.Point(3, 68);
-            this.tabControl.Multiline = true;
-            this.tabControl.Name = "tabControl";
-            this.tabControl.Padding = new System.Drawing.Point(10, 3);
-            this.tabControl.SelectedIndex = 0;
-            this.tabControl.Size = new System.Drawing.Size(522, 384);
-            this.tabControl.TabIndex = 1;
-            this.tabControl.Selecting += new System.Windows.Forms.TabControlCancelEventHandler(this.tabControl1_Selecting);
-            // 
-            // tabPageBurn
-            // 
-            this.tabPageBurn.Controls.Add(this.groupBox4);
-            this.tabPageBurn.Controls.Add(this.groupBox3);
-            this.tabPageBurn.Controls.Add(this.groupBox1);
-            this.tabPageBurn.Location = new System.Drawing.Point(4, 30);
-            this.tabPageBurn.Name = "tabPageBurn";
-            this.tabPageBurn.Padding = new System.Windows.Forms.Padding(3);
-            this.tabPageBurn.Size = new System.Drawing.Size(514, 350);
-            this.tabPageBurn.TabIndex = 0;
-            this.tabPageBurn.Text = "Прожиг файлов";
-            this.tabPageBurn.UseVisualStyleBackColor = true;
-            // 
-            // groupBox4
-            // 
-            this.groupBox4.Controls.Add(this.tableLayoutPanel1);
-            this.groupBox4.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.groupBox4.Location = new System.Drawing.Point(3, 3);
-            this.groupBox4.Name = "groupBox4";
-            this.groupBox4.Size = new System.Drawing.Size(508, 163);
-            this.groupBox4.TabIndex = 13;
-            this.groupBox4.TabStop = false;
-            this.groupBox4.Text = "Файлы и папки для записи:";
-            // 
-            // tableLayoutPanel1
-            // 
-            this.tableLayoutPanel1.ColumnCount = 3;
-            this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 116F));
-            this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 116F));
-            this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tableLayoutPanel1.Controls.Add(this.buttonAddFile, 0, 1);
-            this.tableLayoutPanel1.Controls.Add(this.listBoxFiles, 0, 0);
-            this.tableLayoutPanel1.Controls.Add(this.buttonAddDirectory, 1, 1);
-            this.tableLayoutPanel1.Controls.Add(this.buttonRemove, 2, 1);
-            this.tableLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.tableLayoutPanel1.Location = new System.Drawing.Point(3, 16);
-            this.tableLayoutPanel1.Margin = new System.Windows.Forms.Padding(0);
-            this.tableLayoutPanel1.Name = "tableLayoutPanel1";
-            this.tableLayoutPanel1.RowCount = 2;
-            this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 33F));
-            this.tableLayoutPanel1.Size = new System.Drawing.Size(502, 144);
-            this.tableLayoutPanel1.TabIndex = 4;
-            // 
-            // buttonAddFile
-            // 
-            this.buttonAddFile.Location = new System.Drawing.Point(3, 114);
-            this.buttonAddFile.Name = "buttonAddFile";
-            this.buttonAddFile.Size = new System.Drawing.Size(110, 27);
-            this.buttonAddFile.TabIndex = 1;
-            this.buttonAddFile.Text = "Добавить файлы";
-            this.buttonAddFile.UseVisualStyleBackColor = true;
-            this.buttonAddFile.Click += new System.EventHandler(this.buttonAddFile_Click);
-            // 
-            // listBoxFiles
-            // 
-            this.listBoxFiles.AllowDrop = true;
-            this.tableLayoutPanel1.SetColumnSpan(this.listBoxFiles, 3);
-            this.listBoxFiles.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.listBoxFiles.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
-            this.listBoxFiles.FormattingEnabled = true;
-            this.listBoxFiles.ItemHeight = 24;
-            this.listBoxFiles.Location = new System.Drawing.Point(3, 3);
-            this.listBoxFiles.Name = "listBoxFiles";
-            this.listBoxFiles.SelectionMode = System.Windows.Forms.SelectionMode.MultiExtended;
-            this.listBoxFiles.Size = new System.Drawing.Size(496, 105);
-            this.listBoxFiles.TabIndex = 0;
-            this.listBoxFiles.DrawItem += new System.Windows.Forms.DrawItemEventHandler(this.listBoxFiles_DrawItem);
-            this.listBoxFiles.SelectedIndexChanged += new System.EventHandler(this.listBoxFiles_SelectedIndexChanged);
-            this.listBoxFiles.DragDrop += new System.Windows.Forms.DragEventHandler(this.listBoxFiles_DragDrop);
-            this.listBoxFiles.DragEnter += new System.Windows.Forms.DragEventHandler(this.listBoxFiles_DragEnter);
-            this.listBoxFiles.KeyUp += new System.Windows.Forms.KeyEventHandler(this.listBoxFiles_KeyUp);
-            // 
-            // buttonAddDirectory
-            // 
-            this.buttonAddDirectory.Location = new System.Drawing.Point(119, 114);
-            this.buttonAddDirectory.Name = "buttonAddDirectory";
-            this.buttonAddDirectory.Size = new System.Drawing.Size(110, 27);
-            this.buttonAddDirectory.TabIndex = 2;
-            this.buttonAddDirectory.Text = "Добавить папки";
-            this.buttonAddDirectory.UseVisualStyleBackColor = true;
-            this.buttonAddDirectory.Click += new System.EventHandler(this.buttonAddDirectory_Click);
-            // 
-            // buttonRemove
-            // 
-            this.buttonRemove.Location = new System.Drawing.Point(235, 114);
-            this.buttonRemove.Name = "buttonRemove";
-            this.buttonRemove.Size = new System.Drawing.Size(110, 27);
-            this.buttonRemove.TabIndex = 3;
-            this.buttonRemove.Text = "Удалить";
-            this.buttonRemove.UseVisualStyleBackColor = true;
-            this.buttonRemove.Click += new System.EventHandler(this.buttonRemove_Click);
-            // 
-            // groupBox3
-            // 
-            this.groupBox3.Controls.Add(this.textBoxLabel);
-            this.groupBox3.Controls.Add(this.checkBoxCloseMedia);
-            this.groupBox3.Controls.Add(this.checkBoxEject);
-            this.groupBox3.Controls.Add(this.comboBoxVerification);
-            this.groupBox3.Controls.Add(this.labelVerification);
-            this.groupBox3.Controls.Add(this.label2);
-            this.groupBox3.Dock = System.Windows.Forms.DockStyle.Bottom;
-            this.groupBox3.Location = new System.Drawing.Point(3, 166);
-            this.groupBox3.Name = "groupBox3";
-            this.groupBox3.Size = new System.Drawing.Size(508, 86);
-            this.groupBox3.TabIndex = 12;
-            this.groupBox3.TabStop = false;
-            this.groupBox3.Text = "Параметры прожига диска:";
-            // 
-            // label2
-            // 
-            this.label2.AutoSize = true;
-            this.label2.Location = new System.Drawing.Point(4, 19);
-            this.label2.Name = "label2";
-            this.label2.Size = new System.Drawing.Size(70, 13);
-            this.label2.TabIndex = 4;
-            this.label2.Text = "Метка тома:";
-            // 
-            // textBoxLabel
-            // 
-            this.textBoxLabel.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.textBoxLabel.Location = new System.Drawing.Point(73, 16);
-            this.textBoxLabel.Name = "textBoxLabel";
-            this.textBoxLabel.Size = new System.Drawing.Size(255, 20);
-            this.textBoxLabel.TabIndex = 5;
-            // 
-            // checkBoxCloseMedia
-            // 
-            this.checkBoxCloseMedia.AutoSize = true;
-            this.checkBoxCloseMedia.Location = new System.Drawing.Point(7, 42);
-            this.checkBoxCloseMedia.Name = "checkBoxCloseMedia";
-            this.checkBoxCloseMedia.Size = new System.Drawing.Size(156, 17);
-            this.checkBoxCloseMedia.TabIndex = 6;
-            this.checkBoxCloseMedia.Text = "Завершить сессию диска";
-            this.checkBoxCloseMedia.UseVisualStyleBackColor = true;
-            // 
-            // checkBoxEject
-            // 
-            this.checkBoxEject.AutoSize = true;
-            this.checkBoxEject.Checked = true;
-            this.checkBoxEject.CheckState = System.Windows.Forms.CheckState.Checked;
-            this.checkBoxEject.Location = new System.Drawing.Point(7, 65);
-            this.checkBoxEject.Name = "checkBoxEject";
-            this.checkBoxEject.Size = new System.Drawing.Size(197, 17);
-            this.checkBoxEject.TabIndex = 7;
-            this.checkBoxEject.Text = "Извлечь по завершению прожига";
-            this.checkBoxEject.UseVisualStyleBackColor = true;
-            // 
-            // comboBoxVerification
-            // 
-            this.comboBoxVerification.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.comboBoxVerification.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.comboBoxVerification.FormattingEnabled = true;
-            this.comboBoxVerification.Items.AddRange(new object[] {
-            "None",
-            "Quick",
-            "Full"});
-            this.comboBoxVerification.Location = new System.Drawing.Point(392, 16);
-            this.comboBoxVerification.Name = "comboBoxVerification";
-            this.comboBoxVerification.Size = new System.Drawing.Size(110, 21);
-            this.comboBoxVerification.TabIndex = 9;
-            this.comboBoxVerification.SelectedIndexChanged += new System.EventHandler(this.comboBoxVerification_SelectedIndexChanged);
-            // 
-            // labelVerification
-            // 
-            this.labelVerification.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.labelVerification.AutoSize = true;
-            this.labelVerification.Location = new System.Drawing.Point(334, 19);
-            this.labelVerification.Name = "labelVerification";
-            this.labelVerification.Size = new System.Drawing.Size(60, 13);
-            this.labelVerification.TabIndex = 8;
-            this.labelVerification.Text = "Проверка:";
-            // 
-            // groupBox1
-            // 
-            this.groupBox1.Controls.Add(this.statusProgressBar);
-            this.groupBox1.Controls.Add(this.labelStatusText);
-            this.groupBox1.Controls.Add(this.buttonBurn);
-            this.groupBox1.Dock = System.Windows.Forms.DockStyle.Bottom;
-            this.groupBox1.Location = new System.Drawing.Point(3, 252);
-            this.groupBox1.Name = "groupBox1";
-            this.groupBox1.Size = new System.Drawing.Size(508, 95);
-            this.groupBox1.TabIndex = 11;
-            this.groupBox1.TabStop = false;
-            this.groupBox1.Text = "Прожиг диска:";
-            // 
-            // statusProgressBar
-            // 
-            this.statusProgressBar.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.statusProgressBar.Location = new System.Drawing.Point(7, 67);
-            this.statusProgressBar.Name = "statusProgressBar";
-            this.statusProgressBar.Size = new System.Drawing.Size(495, 21);
-            this.statusProgressBar.TabIndex = 8;
-            // 
-            // labelStatusText
-            // 
-            this.labelStatusText.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.labelStatusText.Location = new System.Drawing.Point(9, 49);
-            this.labelStatusText.Name = "labelStatusText";
-            this.labelStatusText.Size = new System.Drawing.Size(491, 17);
-            this.labelStatusText.TabIndex = 7;
-            this.labelStatusText.TextAlign = System.Drawing.ContentAlignment.BottomCenter;
-            // 
-            // buttonBurn
-            // 
-            this.buttonBurn.Location = new System.Drawing.Point(7, 19);
-            this.buttonBurn.Name = "buttonBurn";
-            this.buttonBurn.Size = new System.Drawing.Size(110, 27);
-            this.buttonBurn.TabIndex = 6;
-            this.buttonBurn.Text = "Прожиг";
-            this.buttonBurn.UseVisualStyleBackColor = true;
-            this.buttonBurn.Click += new System.EventHandler(this.buttonBurn_Click);
-            // 
-            // tabPageFormat
-            // 
-            this.tabPageFormat.Controls.Add(this.groupBox5);
-            this.tabPageFormat.Location = new System.Drawing.Point(4, 30);
-            this.tabPageFormat.Name = "tabPageFormat";
-            this.tabPageFormat.Padding = new System.Windows.Forms.Padding(3);
-            this.tabPageFormat.Size = new System.Drawing.Size(514, 350);
-            this.tabPageFormat.TabIndex = 1;
-            this.tabPageFormat.Text = "Форматирование диска";
-            this.tabPageFormat.UseVisualStyleBackColor = true;
-            // 
-            // groupBox5
-            // 
-            this.groupBox5.Controls.Add(this.formatProgressBar);
-            this.groupBox5.Controls.Add(this.checkBoxQuickFormat);
-            this.groupBox5.Controls.Add(this.labelFormatStatusText);
-            this.groupBox5.Controls.Add(this.checkBoxEjectFormat);
-            this.groupBox5.Controls.Add(this.buttonFormat);
-            this.groupBox5.Dock = System.Windows.Forms.DockStyle.Top;
-            this.groupBox5.Location = new System.Drawing.Point(3, 3);
-            this.groupBox5.Name = "groupBox5";
-            this.groupBox5.Size = new System.Drawing.Size(508, 144);
-            this.groupBox5.TabIndex = 15;
-            this.groupBox5.TabStop = false;
-            this.groupBox5.Text = "Форматирование диска:";
-            // 
-            // formatProgressBar
-            // 
-            this.formatProgressBar.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.formatProgressBar.Location = new System.Drawing.Point(7, 113);
-            this.formatProgressBar.Name = "formatProgressBar";
-            this.formatProgressBar.Size = new System.Drawing.Size(495, 21);
-            this.formatProgressBar.TabIndex = 13;
-            // 
-            // checkBoxQuickFormat
-            // 
-            this.checkBoxQuickFormat.AutoSize = true;
-            this.checkBoxQuickFormat.Checked = true;
-            this.checkBoxQuickFormat.CheckState = System.Windows.Forms.CheckState.Checked;
-            this.checkBoxQuickFormat.Location = new System.Drawing.Point(6, 42);
-            this.checkBoxQuickFormat.Name = "checkBoxQuickFormat";
-            this.checkBoxQuickFormat.Size = new System.Drawing.Size(235, 17);
-            this.checkBoxQuickFormat.TabIndex = 14;
-            this.checkBoxQuickFormat.Text = "Использовать быстрое форматирования";
-            this.checkBoxQuickFormat.UseVisualStyleBackColor = true;
-            // 
-            // labelFormatStatusText
-            // 
-            this.labelFormatStatusText.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.labelFormatStatusText.Location = new System.Drawing.Point(6, 95);
-            this.labelFormatStatusText.Name = "labelFormatStatusText";
-            this.labelFormatStatusText.Size = new System.Drawing.Size(496, 17);
-            this.labelFormatStatusText.TabIndex = 11;
-            this.labelFormatStatusText.TextAlign = System.Drawing.ContentAlignment.BottomCenter;
-            // 
-            // checkBoxEjectFormat
-            // 
-            this.checkBoxEjectFormat.AutoSize = true;
-            this.checkBoxEjectFormat.Location = new System.Drawing.Point(6, 19);
-            this.checkBoxEjectFormat.Name = "checkBoxEjectFormat";
-            this.checkBoxEjectFormat.Size = new System.Drawing.Size(188, 17);
-            this.checkBoxEjectFormat.TabIndex = 12;
-            this.checkBoxEjectFormat.Text = "Извлечь диск после окончания ";
-            this.checkBoxEjectFormat.UseVisualStyleBackColor = true;
-            // 
-            // tabPageCheck
-            // 
-            this.tabPageCheck.Controls.Add(this.groupBox2);
-            this.tabPageCheck.Location = new System.Drawing.Point(4, 30);
-            this.tabPageCheck.Name = "tabPageCheck";
-            this.tabPageCheck.Padding = new System.Windows.Forms.Padding(3);
-            this.tabPageCheck.Size = new System.Drawing.Size(514, 350);
-            this.tabPageCheck.TabIndex = 2;
-            this.tabPageCheck.Text = "Сканировать диск";
-            this.tabPageCheck.UseVisualStyleBackColor = true;
-            // 
-            // groupBox2
-            // 
-            this.groupBox2.Controls.Add(this.labelMediaType);
-            this.groupBox2.Controls.Add(this.buttonDetectMedia);
-            this.groupBox2.Controls.Add(this.label3);
-            this.groupBox2.Controls.Add(this.labelTotalSize);
-            this.groupBox2.Controls.Add(this.progressBarCapacity);
-            this.groupBox2.Dock = System.Windows.Forms.DockStyle.Top;
-            this.groupBox2.Location = new System.Drawing.Point(3, 3);
-            this.groupBox2.Name = "groupBox2";
-            this.groupBox2.Size = new System.Drawing.Size(508, 98);
-            this.groupBox2.TabIndex = 10;
-            this.groupBox2.TabStop = false;
-            this.groupBox2.Text = "Сканирование диска:";
-            // 
-            // labelMediaType
-            // 
-            this.labelMediaType.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.labelMediaType.Location = new System.Drawing.Point(123, 19);
-            this.labelMediaType.Name = "labelMediaType";
-            this.labelMediaType.Size = new System.Drawing.Size(377, 27);
-            this.labelMediaType.TabIndex = 10;
-            // 
-            // buttonDetectMedia
-            // 
-            this.buttonDetectMedia.Location = new System.Drawing.Point(6, 19);
-            this.buttonDetectMedia.Name = "buttonDetectMedia";
-            this.buttonDetectMedia.Size = new System.Drawing.Size(110, 27);
-            this.buttonDetectMedia.TabIndex = 9;
-            this.buttonDetectMedia.Text = "Сканировать";
-            this.buttonDetectMedia.UseVisualStyleBackColor = true;
-            this.buttonDetectMedia.Click += new System.EventHandler(this.buttonDetectMedia_Click);
-            // 
-            // label3
-            // 
-            this.label3.Location = new System.Drawing.Point(9, 52);
-            this.label3.Name = "label3";
-            this.label3.Size = new System.Drawing.Size(92, 13);
-            this.label3.TabIndex = 6;
-            this.label3.Text = "0";
-            this.label3.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            // 
-            // labelTotalSize
-            // 
-            this.labelTotalSize.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.labelTotalSize.Location = new System.Drawing.Point(386, 52);
-            this.labelTotalSize.Name = "labelTotalSize";
-            this.labelTotalSize.Size = new System.Drawing.Size(112, 13);
-            this.labelTotalSize.TabIndex = 7;
-            this.labelTotalSize.Text = "totalSize";
-            this.labelTotalSize.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-            // 
-            // progressBarCapacity
-            // 
-            this.progressBarCapacity.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-            | System.Windows.Forms.AnchorStyles.Right)));
-            this.progressBarCapacity.Location = new System.Drawing.Point(6, 67);
-            this.progressBarCapacity.Name = "progressBarCapacity";
-            this.progressBarCapacity.Size = new System.Drawing.Size(496, 21);
-            this.progressBarCapacity.Step = 1;
-            this.progressBarCapacity.Style = System.Windows.Forms.ProgressBarStyle.Continuous;
-            this.progressBarCapacity.TabIndex = 8;
-            // 
-            // backgroundFormatWorker
-            // 
-            this.backgroundFormatWorker.WorkerReportsProgress = true;
-            this.backgroundFormatWorker.WorkerSupportsCancellation = true;
-            this.backgroundFormatWorker.DoWork += new System.ComponentModel.DoWorkEventHandler(this.backgroundFormatWorker_DoWork);
-            this.backgroundFormatWorker.ProgressChanged += new System.ComponentModel.ProgressChangedEventHandler(this.backgroundFormatWorker_ProgressChanged);
-            this.backgroundFormatWorker.RunWorkerCompleted += new System.ComponentModel.RunWorkerCompletedEventHandler(this.backgroundFormatWorker_RunWorkerCompleted);
-            // 
-            // label4
-            // 
-            this.label4.AutoSize = true;
-            this.label4.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.label4.Location = new System.Drawing.Point(3, 0);
-            this.label4.Name = "label4";
-            this.label4.Size = new System.Drawing.Size(522, 24);
-            this.label4.TabIndex = 12;
-            this.label4.Text = "Устройство записи:";
-            this.label4.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
-            // 
-            // tableLayoutPanel
-            // 
-            this.tableLayoutPanel.ColumnCount = 1;
-            this.tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tableLayoutPanel.Controls.Add(this.tabControl, 0, 3);
-            this.tableLayoutPanel.Controls.Add(this.label4, 0, 0);
-            this.tableLayoutPanel.Controls.Add(this.devicesComboBox, 0, 1);
-            this.tableLayoutPanel.Controls.Add(this.supportedMediaLabel, 0, 2);
-            this.tableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.tableLayoutPanel.Location = new System.Drawing.Point(0, 0);
-            this.tableLayoutPanel.Name = "tableLayoutPanel";
-            this.tableLayoutPanel.RowCount = 4;
-            this.tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 24F));
-            this.tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 25F));
-            this.tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 16F));
-            this.tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tableLayoutPanel.Size = new System.Drawing.Size(528, 455);
-            this.tableLayoutPanel.TabIndex = 13;
-            // 
-            // BurnDiskUC
-            // 
-            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
-            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.Controls.Add(this.tableLayoutPanel);
-            this.Name = "BurnDiskUC";
-            this.Size = new System.Drawing.Size(528, 455);
-            this.Load += new System.EventHandler(this.BurnDiskUC_Load);
-            this.tabControl.ResumeLayout(false);
-            this.tabPageBurn.ResumeLayout(false);
-            this.groupBox4.ResumeLayout(false);
-            this.tableLayoutPanel1.ResumeLayout(false);
-            this.groupBox3.ResumeLayout(false);
-            this.groupBox3.PerformLayout();
-            this.groupBox1.ResumeLayout(false);
-            this.tabPageFormat.ResumeLayout(false);
-            this.groupBox5.ResumeLayout(false);
-            this.groupBox5.PerformLayout();
-            this.tabPageCheck.ResumeLayout(false);
-            this.groupBox2.ResumeLayout(false);
-            this.tableLayoutPanel.ResumeLayout(false);
-            this.tableLayoutPanel.PerformLayout();
-            this.ResumeLayout(false);
+            SuspendLayout();
+            components = new Container();
+            interfaceFont = new Font("Segoe UI", 10.5F);
+            Font = interfaceFont;
+            titleFont = new Font(Font.FontFamily, 17F, FontStyle.Bold);
+            actionFont = new Font(Font, FontStyle.Bold);
+            AutoScaleDimensions = new SizeF(8F, 18F);
+            AutoScaleMode = AutoScaleMode.Font;
+            BackColor = CanvasColor;
+            ForeColor = TextColor;
+            Size = new Size(1030, 660);
 
+            openFileDialog = new OpenFileDialog();
+            openFileDialog.Multiselect = true;
+            folderBrowserDialog = new FolderBrowserDialog();
+            components.Add(openFileDialog);
+            components.Add(folderBrowserDialog);
+
+            backgroundBurnWorker = new BackgroundWorker();
+            backgroundBurnWorker.WorkerReportsProgress = true;
+            backgroundBurnWorker.WorkerSupportsCancellation = true;
+            backgroundBurnWorker.DoWork += backgroundBurnWorker_DoWork;
+            backgroundBurnWorker.ProgressChanged += backgroundBurnWorker_ProgressChanged;
+            backgroundBurnWorker.RunWorkerCompleted += backgroundBurnWorker_RunWorkerCompleted;
+            components.Add(backgroundBurnWorker);
+
+            backgroundFormatWorker = new BackgroundWorker();
+            backgroundFormatWorker.WorkerReportsProgress = true;
+            backgroundFormatWorker.DoWork += backgroundFormatWorker_DoWork;
+            backgroundFormatWorker.ProgressChanged += backgroundFormatWorker_ProgressChanged;
+            backgroundFormatWorker.RunWorkerCompleted += backgroundFormatWorker_RunWorkerCompleted;
+            components.Add(backgroundFormatWorker);
+
+            TableLayoutPanel layout = Column();
+            layout.Padding = new Padding(12, 12, 12, 0);
+            AddRow(layout, BuildDriveBar(), SizeType.Absolute, 49);
+            AddRow(layout, BuildNavigation(), SizeType.Absolute, 48);
+
+            Panel host = new Panel();
+            host.Dock = DockStyle.Fill;
+            host.Margin = Padding.Empty;
+            pages = new Panel[] { Page(BuildBurnPage()), Page(BuildErasePage()), Page(BuildInformationPage()) };
+            foreach (Panel page in pages)
+                host.Controls.Add(page);
+            AddRow(layout, host, SizeType.Percent, 100);
+            SelectPage(0);
+
+            Controls.Add(layout);
+
+            Load += BurnDiskUC_Load;
+            ResumeLayout(false);
         }
 
-        #endregion
+        private Control BuildDriveBar()
+        {
+            TableLayoutPanel toolbar = new TableLayoutPanel();
+            toolbar.Dock = DockStyle.Fill;
+            toolbar.ColumnCount = 4;
+            toolbar.RowCount = 1;
+            toolbar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            toolbar.Padding = new Padding(13, 0, 0, 0);
+            toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88));
+            toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
+            toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+            toolbar.Controls.Add(Heading("Привод", Font), 0, 0);
 
-        private System.Windows.Forms.ComboBox devicesComboBox;
-        private System.Windows.Forms.Label supportedMediaLabel;
-        private System.ComponentModel.BackgroundWorker backgroundBurnWorker;
-        private System.Windows.Forms.FolderBrowserDialog folderBrowserDialog;
-        private System.Windows.Forms.OpenFileDialog openFileDialog;
-        private System.Windows.Forms.Button buttonFormat;
-        private System.Windows.Forms.TabControl tabControl;
-        private System.Windows.Forms.TabPage tabPageBurn;
-        private System.Windows.Forms.CheckBox checkBoxEject;
-        private System.Windows.Forms.CheckBox checkBoxCloseMedia;
-        private System.Windows.Forms.TextBox textBoxLabel;
-        private System.Windows.Forms.Label label2;
-        private System.Windows.Forms.Button buttonRemove;
-        private System.Windows.Forms.Button buttonAddDirectory;
-        private System.Windows.Forms.Button buttonAddFile;
-        private System.Windows.Forms.ListBox listBoxFiles;
-        private System.Windows.Forms.Button buttonBurn;
-        private System.Windows.Forms.TabPage tabPageFormat;
-        private System.ComponentModel.BackgroundWorker backgroundFormatWorker;
-        private System.Windows.Forms.GroupBox groupBox2;
-        private System.Windows.Forms.Label labelStatusText;
-        private System.Windows.Forms.ProgressBar statusProgressBar;
-        private System.Windows.Forms.CheckBox checkBoxEjectFormat;
-        private System.Windows.Forms.ProgressBar formatProgressBar;
-        private System.Windows.Forms.CheckBox checkBoxQuickFormat;
-        private System.Windows.Forms.Label labelMediaType;
-        private System.Windows.Forms.Button buttonDetectMedia;
-        private System.Windows.Forms.ComboBox comboBoxVerification;
-        private System.Windows.Forms.Label labelVerification;
-        private System.Windows.Forms.Label labelFormatStatusText;
-        private System.Windows.Forms.Label label4;
-        private System.Windows.Forms.GroupBox groupBox4;
-        private System.Windows.Forms.GroupBox groupBox3;
-        private System.Windows.Forms.GroupBox groupBox1;
-        private System.Windows.Forms.GroupBox groupBox5;
-        private System.Windows.Forms.TabPage tabPageCheck;
-        private System.Windows.Forms.Label label3;
-        private System.Windows.Forms.Label labelTotalSize;
-        private System.Windows.Forms.ProgressBar progressBarCapacity;
-        private System.Windows.Forms.TableLayoutPanel tableLayoutPanel;
-        private System.Windows.Forms.TableLayoutPanel tableLayoutPanel1;
+            devicesComboBox = Dropdown("Привод");
+            devicesComboBox.FormattingEnabled = true;
+            devicesComboBox.Margin = new Padding(0, 8, 18, 0);
+            devicesComboBox.SelectedIndexChanged += devicesComboBox_SelectedIndexChanged;
+            devicesComboBox.Format += devicesComboBox_Format;
+            toolbar.Controls.Add(devicesComboBox, 1, 0);
+
+            mediaBadge = new MediaBadge();
+            mediaBadge.Text = "Нет привода";
+            mediaBadge.Font = Font;
+            mediaBadge.Dock = DockStyle.Fill;
+            mediaBadge.AutoSize = true;
+            mediaBadge.TextAlign = ContentAlignment.MiddleCenter;
+            mediaBadge.Margin = new Padding(0, 8, 0, 8);
+            mediaBadge.Padding = new Padding(10, 0, 10, 0);
+            toolbar.Controls.Add(mediaBadge, 2, 0);
+            return toolbar;
+        }
+
+        private Control BuildBurnPage()
+        {
+            TableLayoutPanel page = Column();
+            TableLayoutPanel columns = TwoColumns();
+
+            TableLayoutPanel queue = Card();
+            AddRow(queue, Heading("Файлы для записи", titleFont), SizeType.Absolute, 43);
+            TableLayoutPanel commands = new TableLayoutPanel();
+            commands.Dock = DockStyle.Fill;
+            commands.Margin = new Padding(0, 0, 0, 10);
+            commands.ColumnCount = 3;
+            commands.RowCount = 1;
+            commands.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36));
+            commands.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 37));
+            commands.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 27));
+            commands.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            buttonAddFile = ActionButton("Добавить файлы", 175, AccentColor, false, "file");
+            buttonAddDirectory = ActionButton("Добавить папку", 179, AccentColor, false, "folder");
+            buttonRemove = ActionButton("Удалить", 118, MutedColor, false, "remove");
+            buttonRemove.Enabled = false;
+            buttonAddFile.Click += buttonAddFile_Click;
+            buttonAddDirectory.Click += buttonAddDirectory_Click;
+            buttonRemove.Click += buttonRemove_Click;
+            buttonAddFile.Dock = DockStyle.Fill;
+            buttonAddDirectory.Dock = DockStyle.Fill;
+            buttonRemove.Dock = DockStyle.Fill;
+            commands.Controls.Add(buttonAddFile, 0, 0);
+            commands.Controls.Add(buttonAddDirectory, 1, 0);
+            commands.Controls.Add(buttonRemove, 2, 0);
+            AddRow(queue, commands, SizeType.Absolute, 52);
+
+            fileQueue = new ListView();
+            fileQueue.AccessibleName = "Файлы для записи";
+            fileQueue.Dock = DockStyle.Fill;
+            fileQueue.Margin = Padding.Empty;
+            fileQueue.View = View.Details;
+            fileQueue.FullRowSelect = true;
+            fileQueue.OwnerDraw = true;
+            fileQueue.HideSelection = false;
+            fileQueue.ShowItemToolTips = true;
+            fileQueue.HeaderStyle = ColumnHeaderStyle.Nonclickable;
+            fileQueue.BorderStyle = BorderStyle.None;
+            fileQueue.Columns.Add("Имя");
+            fileQueue.Columns.Add("Размер", 100, HorizontalAlignment.Right);
+            fileQueue.SmallImageList = BuildQueueImages();
+            fileQueue.Resize += delegate
+            {
+                int sizeWidth = Math.Max(114, TextRenderer.MeasureText("999,99 ГБ", fileQueue.Font).Width + 22);
+                fileQueue.Columns[1].Width = sizeWidth;
+                fileQueue.Columns[0].Width = Math.Max(100, fileQueue.ClientSize.Width - sizeWidth - 1);
+            };
+            fileQueue.DrawColumnHeader += DrawFileHeader;
+            fileQueue.DrawSubItem += DrawFileCell;
+            fileQueue.SelectedIndexChanged += fileQueue_SelectedIndexChanged;
+            fileQueue.KeyUp += fileQueue_KeyUp;
+            EnableDrop(fileQueue);
+            Surface tableFrame = new Surface(Color.White, LineColor, 3);
+            tableFrame.Dock = DockStyle.Fill;
+            tableFrame.Margin = Padding.Empty;
+            tableFrame.Padding = new Padding(1);
+            tableFrame.Controls.Add(fileQueue);
+            AddRow(queue, tableFrame, SizeType.Percent, 100);
+
+            dropTarget = Heading("", Font);
+            dropTarget.AccessibleName = "Перетащите файлы и папки сюда";
+            dropTarget.Margin = new Padding(0, 12, 0, 0);
+            dropTarget.TextAlign = ContentAlignment.MiddleCenter;
+            dropTarget.ForeColor = MutedColor;
+            dropTarget.Paint += DrawDropBorder;
+            EnableDrop(dropTarget);
+            AddRow(queue, dropTarget, SizeType.Absolute, 77);
+            columns.Controls.Add(queue, 0, 0);
+
+            TableLayoutPanel settings = Card();
+            settings.Margin = new Padding(14, 0, 0, 0);
+            AddRow(settings, Heading("Параметры записи", titleFont), SizeType.Absolute, 43);
+            AddRow(settings, Heading("Метка диска", Font), SizeType.Absolute, 28);
+            textBoxLabel = new TextBox();
+            textBoxLabel.AccessibleName = "Метка диска";
+            textBoxLabel.BorderStyle = BorderStyle.None;
+            textBoxLabel.Dock = DockStyle.Top;
+            Surface volumeField = new Surface(Color.White, LineColor, 5);
+            volumeField.Dock = DockStyle.Fill;
+            volumeField.Margin = new Padding(0, 0, 0, 9);
+            volumeField.Padding = new Padding(10, 7, 10, 6);
+            volumeField.Controls.Add(textBoxLabel);
+            volumeField.Click += delegate { textBoxLabel.Focus(); };
+            textBoxLabel.GotFocus += delegate { volumeField.Invalidate(); };
+            textBoxLabel.LostFocus += delegate { volumeField.Invalidate(); };
+            AddRow(settings, volumeField, SizeType.Absolute, 44);
+            AddRow(settings, Heading("Проверка", Font), SizeType.Absolute, 29);
+            comboBoxVerification = Dropdown("Проверка");
+            comboBoxVerification.Items.AddRange(new object[] { "Без проверки", "Быстрая", "Полная" });
+            comboBoxVerification.SelectedIndex = 0;
+            comboBoxVerification.SelectedIndexChanged += comboBoxVerification_SelectedIndexChanged;
+            AddRow(settings, comboBoxVerification, SizeType.Absolute, 48);
+
+            checkBoxCloseMedia = Check("Запретить дозапись");
+            checkBoxEject = Check("Извлечь после записи");
+            AddRow(settings, checkBoxCloseMedia, SizeType.Absolute, 30);
+            AddRow(settings, checkBoxEject, SizeType.Absolute, 30);
+            AddRow(settings, new Panel(), SizeType.Percent, 100);
+            columns.Controls.Add(settings, 1, 0);
+            AddRow(page, columns, SizeType.Percent, 100);
+
+            TableLayoutPanel footer = OperationFooter(out buttonBurn, "Записать диск", AccentColor, true);
+            buttonBurn.Click += buttonBurn_Click;
+            TableLayoutPanel meters = Column();
+            meters.Margin = new Padding(0, 0, 0, 0);
+            TableLayoutPanel capacity = new TableLayoutPanel();
+            capacity.Dock = DockStyle.Fill;
+            capacity.Margin = Padding.Empty;
+            capacity.ColumnCount = 3;
+            capacity.RowCount = 1;
+            capacity.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            capacity.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            capacity.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            capacity.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            labelTotalSize = Heading("", actionFont);
+            labelTotalSize.AutoSize = true;
+            labelTotalSize.Margin = new Padding(0, 0, 13, 0);
+            labelRemainingSpace = Heading("", Font);
+            labelRemainingSpace.AutoSize = true;
+            labelRemainingSpace.Margin = new Padding(13, 0, 0, 0);
+            progressBarCapacity = new Meter("Заполнение носителя");
+            progressBarCapacity.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            progressBarCapacity.Height = 15;
+            capacity.Controls.Add(labelTotalSize, 0, 0);
+            capacity.Controls.Add(progressBarCapacity, 1, 0);
+            capacity.Controls.Add(labelRemainingSpace, 2, 0);
+            statusProgressBar = new Meter("Ход записи");
+            labelStatusText = Heading("", Font);
+            labelStatusText.ForeColor = MutedColor;
+            AddRow(meters, capacity, SizeType.Percent, 100);
+            AddRow(meters, labelStatusText, SizeType.Absolute, 0);
+            AddRow(meters, statusProgressBar, SizeType.Absolute, 0);
+            labelStatusText.TextChanged += delegate
+            {
+                meters.RowStyles[1].Height = labelStatusText.Text.Length == 0 ? 0 : labelStatusText.Font.Height + 4;
+            };
+            statusProgressBar.VisibleChanged += delegate
+            {
+                meters.RowStyles[2].Height = statusProgressBar.Visible ? 8 : 0;
+            };
+            statusProgressBar.Visible = false;
+            footer.Controls.Add(meters, 0, 0);
+            AddRow(page, footer, SizeType.Absolute, 82);
+
+            return page;
+        }
+
+        private Control BuildErasePage()
+        {
+            TableLayoutPanel page = Column();
+            TableLayoutPanel columns = TwoColumns();
+            TableLayoutPanel medium = Card();
+            AddRow(medium, Heading("Носитель", titleFont), SizeType.Absolute, 36);
+            eraseMediaType = Heading("", titleFont);
+            eraseMediaDetails = Heading("", Font);
+            eraseMediaState = Heading("", Font);
+            eraseMediaState.ForeColor = MutedColor;
+            AddRow(medium, MediumSummary(eraseMediaType, eraseMediaDetails, eraseMediaState),
+                SizeType.Absolute, 92);
+            AddRow(medium, new Panel(), SizeType.Percent, 100);
+            columns.Controls.Add(medium, 0, 0);
+
+            TableLayoutPanel settings = Card();
+            settings.Margin = new Padding(14, 0, 0, 0);
+            AddRow(settings, Heading("Параметры стирания", titleFont), SizeType.Absolute, 36);
+            radioQuickErase = new RadioButton();
+            radioQuickErase.Text = "Быстрое";
+            radioQuickErase.Dock = DockStyle.Fill;
+            radioQuickErase.Margin = Padding.Empty;
+            radioQuickErase.Checked = true;
+            radioFullErase = new RadioButton();
+            radioFullErase.Text = "Полное";
+            radioFullErase.Dock = DockStyle.Fill;
+            radioFullErase.Margin = Padding.Empty;
+            checkBoxEjectFormat = Check("Извлечь после стирания");
+            AddRow(settings, radioQuickErase, SizeType.Absolute, 30);
+            AddRow(settings, radioFullErase, SizeType.Absolute, 30);
+            AddRow(settings, checkBoxEjectFormat, SizeType.Absolute, 38);
+            AddRow(settings, new Panel(), SizeType.Percent, 100);
+            columns.Controls.Add(settings, 1, 0);
+            AddRow(page, columns, SizeType.Absolute, 199);
+            AddRow(page, new Panel(), SizeType.Percent, 100);
+
+            TableLayoutPanel footer = OperationFooter(out buttonFormat, "Стереть диск", DangerColor, false);
+            TableLayoutPanel progress = Column();
+            labelFormatStatusText = Heading("", actionFont);
+            labelFormatStatusText.ForeColor = MutedColor;
+            formatProgressBar = new Meter("Ход стирания");
+            formatProgressBar.Visible = false;
+            AddRow(progress, labelFormatStatusText, SizeType.Absolute, 28);
+            AddRow(progress, formatProgressBar, SizeType.Absolute, 12);
+            footer.Controls.Add(progress, 0, 0);
+            buttonFormat.Click += buttonFormat_Click;
+            AddRow(page, footer, SizeType.Absolute, 72);
+            return page;
+        }
+
+        private Control BuildInformationPage()
+        {
+            TableLayoutPanel page = Column();
+            TableLayoutPanel columns = TwoColumns();
+            TableLayoutPanel medium = Card();
+            AddRow(medium, Heading("Носитель", titleFont), SizeType.Absolute, 36);
+            labelMediaType = Heading("", titleFont);
+            mediaDetails = Heading("", Font);
+            labelMediaState = Heading("", Font);
+            labelMediaState.ForeColor = MutedColor;
+            AddRow(medium, MediumSummary(labelMediaType, mediaDetails, labelMediaState),
+                SizeType.Absolute, 92);
+            AddRow(medium, new Panel(), SizeType.Percent, 100);
+            columns.Controls.Add(medium, 0, 0);
+
+            TableLayoutPanel formats = Card();
+            formats.Margin = new Padding(14, 0, 0, 0);
+            AddRow(formats, Heading("Форматы привода", titleFont), SizeType.Absolute, 36);
+            supportedMediaLabel = Heading("—", Font);
+            supportedMediaLabel.AutoEllipsis = false;
+            supportedMediaLabel.TextAlign = ContentAlignment.TopLeft;
+            AddRow(formats, supportedMediaLabel, SizeType.Percent, 100);
+            columns.Controls.Add(formats, 1, 0);
+            AddRow(page, columns, SizeType.Absolute, 199);
+            AddRow(page, new Panel(), SizeType.Percent, 100);
+            TableLayoutPanel footer = OperationFooter(out buttonDetectMedia, "Обновить", AccentColor, false);
+            buttonDetectMedia.Click += buttonDetectMedia_Click;
+            AddRow(page, footer, SizeType.Absolute, 60);
+            return page;
+        }
+
+        private DialogResult ConfirmErase()
+        {
+            using (Form dialog = new Form())
+            {
+                dialog.Text = "Стирание диска";
+                dialog.Font = Font;
+                dialog.ForeColor = TextColor;
+                dialog.BackColor = Color.White;
+                dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.ShowInTaskbar = false;
+                dialog.MaximizeBox = false;
+                dialog.MinimizeBox = false;
+                dialog.AutoScaleMode = AutoScaleMode.Font;
+                dialog.AutoScaleDimensions = new SizeF(8F, 18F);
+                dialog.ClientSize = new Size(520, 200);
+                TableLayoutPanel layout = Column();
+                layout.Padding = new Padding(23, 12, 21, 12);
+                AddRow(layout, Heading("Стереть диск?", titleFont), SizeType.Absolute, 39);
+                TableLayoutPanel warning = new TableLayoutPanel();
+                warning.Dock = DockStyle.Fill;
+                warning.Margin = Padding.Empty;
+                warning.ColumnCount = 2;
+                warning.RowCount = 1;
+                warning.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 56));
+                warning.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                warning.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+                Panel icon = new Panel();
+                icon.Dock = DockStyle.Fill;
+                icon.Paint += delegate(object sender, PaintEventArgs e)
+                {
+                    Rectangle bounds = new Rectangle(3, (icon.Height - 36) / 2, 36, 36);
+                    e.Graphics.DrawIcon(SystemIcons.Warning, bounds);
+                };
+                warning.Controls.Add(icon, 0, 0);
+                TableLayoutPanel message = Column();
+                AddRow(message, Heading("Привод " + devicesComboBox.Text, Font), SizeType.Percent, 50);
+                AddRow(message, Heading("Все данные на диске будут удалены.", Font), SizeType.Percent, 50);
+                warning.Controls.Add(message, 1, 0);
+                AddRow(layout, warning, SizeType.Absolute, 66);
+                AddRow(layout, new Panel(), SizeType.Percent, 100);
+                Panel separator = new Panel();
+                separator.Dock = DockStyle.Fill;
+                separator.BackColor = LineColor;
+                separator.Margin = new Padding(0, 0, 0, 9);
+                AddRow(layout, separator, SizeType.Absolute, 10);
+
+                FlowLayoutPanel commands = CommandRow(true);
+                Button erase = ActionButton("Стереть диск", 145, DangerColor, true);
+                erase.DialogResult = DialogResult.Yes;
+                Button cancel = ActionButton("Отмена", 113, MutedColor, false);
+                cancel.DialogResult = DialogResult.Cancel;
+                commands.Controls.Add(erase);
+                commands.Controls.Add(cancel);
+                AddRow(layout, commands, SizeType.Absolute, 42);
+
+                dialog.Controls.Add(layout);
+                dialog.CancelButton = cancel;
+                dialog.AcceptButton = cancel;
+                dialog.ActiveControl = cancel;
+                return dialog.ShowDialog(this);
+            }
+        }
+
+        private void EnableDrop(Control control)
+        {
+            control.AllowDrop = true;
+            control.DragEnter += fileQueue_DragEnter;
+            control.DragDrop += fileQueue_DragDrop;
+        }
+
+        private ImageList BuildQueueImages()
+        {
+            ImageList images = new ImageList(components);
+            images.ColorDepth = ColorDepth.Depth32Bit;
+            images.ImageSize = new Size(22, 33);
+            Image file = new Bitmap(22, 33);
+            Image folder = new Bitmap(22, 33);
+            using (Graphics canvas = Graphics.FromImage(file))
+            using (Pen outline = new Pen(AccentColor, 1.4F))
+            {
+                canvas.SmoothingMode = SmoothingMode.AntiAlias;
+                canvas.TranslateTransform(0, 4);
+                Point[] shape = { new Point(5, 4), new Point(12, 4), new Point(17, 9), new Point(17, 20), new Point(5, 20) };
+                canvas.DrawPolygon(outline, shape);
+                canvas.DrawLines(outline, new Point[] { new Point(12, 4), new Point(12, 9), new Point(17, 9) });
+            }
+            using (Graphics canvas = Graphics.FromImage(folder))
+            using (SolidBrush fill = new SolidBrush(Color.FromArgb(249, 201, 88)))
+            using (Pen outline = new Pen(Color.FromArgb(154, 111, 23), 1F))
+            {
+                canvas.SmoothingMode = SmoothingMode.AntiAlias;
+                canvas.TranslateTransform(0, 4);
+                Point[] shape = { new Point(3, 7), new Point(9, 7), new Point(12, 10), new Point(19, 10), new Point(19, 19), new Point(3, 19) };
+                canvas.FillPolygon(fill, shape);
+                canvas.DrawPolygon(outline, shape);
+            }
+            images.Images.Add(file);
+            images.Images.Add(folder);
+            return images;
+        }
+
+        private Control BuildNavigation()
+        {
+            FlowLayoutPanel strip = CommandRow(false);
+            strip.Padding = new Padding(3, 0, 0, 0);
+            strip.Paint += delegate(object sender, PaintEventArgs e)
+            {
+                using (Pen edge = new Pen(LineColor))
+                    e.Graphics.DrawLine(edge, 0, strip.Height - 1, strip.Width, strip.Height - 1);
+            };
+            string[] labels = { "Запись", "Стирание", "Информация" };
+            navigation = new NavigationButton[labels.Length];
+            for (int i = 0; i < labels.Length; i++)
+            {
+                NavigationButton button = new NavigationButton();
+                button.Text = labels[i];
+                button.Font = actionFont;
+                button.AccessibleRole = AccessibleRole.PageTab;
+                button.Size = new Size(108 + 15 * i, 48);
+                button.Margin = new Padding(0, 0, 5, 0);
+                int index = i;
+                button.Click += delegate { SelectPage(index); };
+                navigation[i] = button;
+                strip.Controls.Add(button);
+            }
+            return strip;
+        }
+
+        private static Panel Page(Control contents)
+        {
+            Panel page = new Panel();
+            page.Dock = DockStyle.Fill;
+            page.Padding = new Padding(0, 16, 0, 0);
+            page.Visible = false;
+            page.Controls.Add(contents);
+            return page;
+        }
+
+        private TableLayoutPanel MediumSummary(Label type, Label size, Label state)
+        {
+            TableLayoutPanel summary = new TableLayoutPanel();
+            summary.Dock = DockStyle.Fill;
+            summary.Margin = Padding.Empty;
+            summary.ColumnCount = 2;
+            summary.RowCount = 1;
+            summary.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+            summary.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            summary.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            Panel icon = new Panel();
+            icon.Dock = DockStyle.Fill;
+            icon.Paint += delegate(object sender, PaintEventArgs e)
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                int side = Math.Min(64, Math.Min(icon.Width, icon.Height) - 6);
+                if (side <= 0)
+                    return;
+                int x = 3;
+                int y = (icon.Height - side) / 2;
+                using (SolidBrush fill = new SolidBrush(Color.FromArgb(230, 240, 253)))
+                using (Pen outline = new Pen(AccentColor, 1.8F))
+                {
+                    e.Graphics.FillEllipse(fill, x, y, side, side);
+                    e.Graphics.DrawEllipse(outline, x, y, side, side);
+                    int hub = side / 4;
+                    e.Graphics.DrawEllipse(outline, x + (side - hub) / 2, y + (side - hub) / 2, hub, hub);
+                }
+            };
+            summary.Controls.Add(icon, 0, 0);
+            TableLayoutPanel details = Column();
+            AddRow(details, type, SizeType.Absolute, 34);
+            AddRow(details, size, SizeType.Absolute, 25);
+            AddRow(details, state, SizeType.Absolute, 25);
+            summary.Controls.Add(details, 1, 0);
+            return summary;
+        }
+
+        private static void DrawFileHeader(object sender, DrawListViewColumnHeaderEventArgs e)
+        {
+            if (SystemInformation.HighContrast)
+            {
+                e.DrawDefault = true;
+                return;
+            }
+            using (SolidBrush fill = new SolidBrush(Color.FromArgb(226, 236, 248)))
+            using (Pen line = new Pen(LineColor))
+            {
+                e.Graphics.FillRectangle(fill, e.Bounds);
+                e.Graphics.DrawLine(line, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+                if (e.ColumnIndex == 0)
+                    e.Graphics.DrawLine(line, e.Bounds.Right - 1, e.Bounds.Top, e.Bounds.Right - 1, e.Bounds.Bottom);
+            }
+            Rectangle text = Rectangle.Inflate(e.Bounds, -12, 0);
+            TextRenderer.DrawText(e.Graphics, e.Header.Text, e.Font, text, TextColor,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+        }
+
+        private static void DrawFileCell(object sender, DrawListViewSubItemEventArgs e)
+        {
+            if (SystemInformation.HighContrast)
+            {
+                e.DrawDefault = true;
+                return;
+            }
+            if (e.Bounds.Width <= 0)
+                return;
+
+            ListView queue = (ListView)sender;
+            Rectangle cell = e.Bounds;
+            if (e.ColumnIndex == 0)
+                cell.Width = queue.Columns[0].Width;
+            Color background = e.Item.Selected ? Color.FromArgb(219, 233, 255) : Color.White;
+            using (SolidBrush fill = new SolidBrush(background))
+            using (Pen line = new Pen(LineColor))
+            {
+                e.Graphics.FillRectangle(fill, cell);
+                e.Graphics.DrawLine(line, cell.Left, cell.Bottom - 1, cell.Right, cell.Bottom - 1);
+                if (e.ColumnIndex == 0)
+                    e.Graphics.DrawLine(line, cell.Right - 1, cell.Top, cell.Right - 1, cell.Bottom);
+            }
+
+            Rectangle text = Rectangle.Inflate(cell, -12, 0);
+            if (e.ColumnIndex == 0 && e.Item.ImageIndex >= 0)
+            {
+                ImageList icons = queue.SmallImageList;
+                icons.Draw(e.Graphics, text.Left, cell.Top + (cell.Height - icons.ImageSize.Height) / 2, e.Item.ImageIndex);
+                text.X += icons.ImageSize.Width + 7;
+                text.Width -= icons.ImageSize.Width + 7;
+            }
+
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, queue.Font, text, TextColor,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
+                TextFormatFlags.NoPrefix);
+            if (e.Item.Focused && queue.Focused)
+                ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(cell, -1, -2), TextColor, background);
+        }
+
+        private static void DrawDropBorder(object sender, PaintEventArgs e)
+        {
+            Control control = (Control)sender;
+            Rectangle edge = Interior(control);
+            string prompt = control.AccessibleName;
+            Size textSize = TextRenderer.MeasureText(prompt, control.Font);
+            int left = Math.Max(8, (edge.Width - textSize.Width - 33) / 2);
+            int middle = edge.Height / 2;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath path = Rounded(edge, 6))
+            using (Pen pen = new Pen(MutedColor))
+            {
+                pen.DashPattern = new float[] { 5, 4 };
+                e.Graphics.DrawPath(pen, path);
+                pen.DashStyle = DashStyle.Solid;
+                pen.Width = 1.5F;
+                e.Graphics.DrawLines(pen, new Point[] { new Point(left, middle + 2), new Point(left, middle + 10),
+                    new Point(left + 18, middle + 10), new Point(left + 18, middle + 2) });
+                e.Graphics.DrawLine(pen, left + 9, middle - 9, left + 9, middle + 5);
+                e.Graphics.DrawLines(pen, new Point[] { new Point(left + 4, middle), new Point(left + 9, middle + 5),
+                    new Point(left + 14, middle) });
+            }
+            TextRenderer.DrawText(e.Graphics, prompt, control.Font,
+                new Rectangle(left + 31, 0, Math.Max(0, edge.Width - left - 40), edge.Height), MutedColor,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        }
+
+        private static TableLayoutPanel Column()
+        {
+            TableLayoutPanel layout = new TableLayoutPanel();
+            layout.Dock = DockStyle.Fill;
+            layout.Margin = Padding.Empty;
+            layout.ColumnCount = 1;
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            return layout;
+        }
+
+        private static void AddRow(TableLayoutPanel layout, Control control, SizeType type, float height)
+        {
+            int row = layout.RowCount++;
+            layout.RowStyles.Add(new RowStyle(type, height));
+            layout.Controls.Add(control, 0, row);
+        }
+
+        private static TableLayoutPanel TwoColumns()
+        {
+            TableLayoutPanel layout = new TableLayoutPanel();
+            layout.Dock = DockStyle.Fill;
+            layout.Margin = Padding.Empty;
+            layout.RowCount = 1;
+            layout.ColumnCount = 2;
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 63));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 37));
+            return layout;
+        }
+
+        private static TableLayoutPanel Card()
+        {
+            TableLayoutPanel card = new CardLayout();
+            card.Dock = DockStyle.Fill;
+            card.Margin = Padding.Empty;
+            card.BackColor = Color.White;
+            card.Padding = new Padding(17, 12, 17, 15);
+            card.ColumnCount = 1;
+            card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            return card;
+        }
+
+        private static Label Heading(string text, Font font)
+        {
+            Label label = new Label();
+            label.Text = text;
+            label.Font = font;
+            label.Dock = DockStyle.Fill;
+            label.Margin = Padding.Empty;
+            label.TextAlign = ContentAlignment.MiddleLeft;
+            label.AutoEllipsis = true;
+            label.UseMnemonic = false;
+            return label;
+        }
+
+        private static ComboBox Dropdown(string accessibleName)
+        {
+            ComboBox combo = new StyledDropdown();
+            combo.AccessibleName = accessibleName;
+            combo.Dock = DockStyle.Fill;
+            combo.Margin = Padding.Empty;
+            combo.DropDownStyle = ComboBoxStyle.DropDownList;
+            combo.FlatStyle = FlatStyle.Flat;
+            combo.BackColor = Color.White;
+            return combo;
+        }
+
+        private static CheckBox Check(string text)
+        {
+            CheckBox checkBox = new StyledCheckBox();
+            checkBox.Dock = DockStyle.Fill;
+            checkBox.Margin = Padding.Empty;
+            checkBox.Text = text;
+            return checkBox;
+        }
+
+        private static FlowLayoutPanel CommandRow(bool rightAligned)
+        {
+            FlowLayoutPanel panel = new FlowLayoutPanel();
+            panel.Dock = DockStyle.Fill;
+            panel.WrapContents = false;
+            panel.Margin = Padding.Empty;
+            if (rightAligned)
+                panel.FlowDirection = FlowDirection.RightToLeft;
+            return panel;
+        }
+
+        private TableLayoutPanel OperationFooter(out Button button, string text, Color color, bool filled)
+        {
+            TableLayoutPanel footer = new TableLayoutPanel();
+            footer.Dock = DockStyle.Fill;
+            footer.Margin = Padding.Empty;
+            footer.ColumnCount = 2;
+            footer.RowCount = 1;
+            footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            footer.Padding = new Padding(10, 7, 10, 0);
+            footer.Paint += delegate(object sender, PaintEventArgs e)
+            {
+                using (Pen edge = new Pen(LineColor))
+                    e.Graphics.DrawLine(edge, 0, 1, footer.Width, 1);
+            };
+            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            button = ActionButton(text, 183, color, filled);
+            button.Height = 43;
+            button.Anchor = AnchorStyles.Right;
+            button.Margin = new Padding(18, 0, 0, 0);
+            footer.Controls.Add(button, 1, 0);
+            return footer;
+        }
+
+        private Button ActionButton(string text, int width, Color color, bool filled)
+        {
+            return ActionButton(text, width, color, filled, null);
+        }
+
+        private Button ActionButton(string text, int width, Color color, bool filled, string glyph)
+        {
+            ActionControl button = new ActionControl(color, filled, glyph);
+            button.Text = text;
+            button.Font = filled ? actionFont : Font;
+            button.Size = new Size(width, 41);
+            button.Margin = new Padding(0, 0, text == "Удалить" ? 0 : 11, 0);
+            return button;
+        }
+
+        private static Rectangle Interior(Control control)
+        {
+            return new Rectangle(0, 0, Math.Max(1, control.ClientSize.Width - 1),
+                Math.Max(1, control.ClientSize.Height - 1));
+        }
+
+        private static GraphicsPath Rounded(Rectangle bounds, int radius)
+        {
+            GraphicsPath path = new GraphicsPath();
+            int diameter = Math.Min(radius * 2, Math.Min(bounds.Width, bounds.Height));
+            if (diameter <= 1)
+            {
+                path.AddRectangle(bounds);
+                return path;
+            }
+
+            path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+            path.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        private static void PaintSurface(Graphics graphics, Rectangle bounds, Color background, Color edge, int radius)
+        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath path = Rounded(bounds, radius))
+            using (SolidBrush fill = new SolidBrush(background))
+            using (Pen outline = new Pen(edge))
+            {
+                graphics.FillPath(fill, path);
+                graphics.DrawPath(outline, path);
+            }
+        }
+
+        private sealed class Surface : Panel
+        {
+            private readonly Color edge;
+            private readonly int radius;
+
+            public Surface(Color background, Color edge, int radius)
+            {
+                BackColor = background;
+                this.edge = edge;
+                this.radius = radius;
+                SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            }
+
+            protected override void OnPaintBackground(PaintEventArgs e)
+            {
+                e.Graphics.Clear(Parent != null ? Parent.BackColor : CanvasColor);
+                PaintSurface(e.Graphics, Interior(this), BackColor, ContainsFocus ? AccentColor : edge, radius);
+            }
+        }
+
+        private sealed class CardLayout : TableLayoutPanel
+        {
+            public CardLayout()
+            {
+                SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            }
+
+            protected override void OnPaintBackground(PaintEventArgs e)
+            {
+                e.Graphics.Clear(CanvasColor);
+                PaintSurface(e.Graphics, Interior(this), BackColor, LineColor, 6);
+            }
+        }
+
+        private sealed class MediaBadge : Label
+        {
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                PaintSurface(e.Graphics, Interior(this), Color.FromArgb(219, 232, 249), LineColor, 5);
+                TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, TextColor,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            }
+        }
+
+        private sealed class NavigationButton : Button
+        {
+            private bool isCurrent;
+
+            public NavigationButton()
+            {
+                FlatStyle = FlatStyle.Flat;
+                FlatAppearance.BorderSize = 0;
+                SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            }
+
+            public bool IsCurrent
+            {
+                set
+                {
+                    isCurrent = value;
+                    AccessibleDescription = value ? "Текущая вкладка" : null;
+                    Invalidate();
+                }
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                if (SystemInformation.HighContrast)
+                {
+                    base.OnPaint(e);
+                    return;
+                }
+
+                e.Graphics.Clear(CanvasColor);
+                Color ink = isCurrent ? AccentColor : TextColor;
+                TextRenderer.DrawText(e.Graphics, Text, isCurrent ? Font : Parent.Font, ClientRectangle, ink,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine);
+                using (SolidBrush line = new SolidBrush(isCurrent ? AccentColor : LineColor))
+                    e.Graphics.FillRectangle(line, 0, Height - (isCurrent ? 3 : 1), Width, isCurrent ? 3 : 1);
+                if (Focused && ShowFocusCues)
+                    ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -5, -5));
+            }
+        }
+
+        private sealed class StyledDropdown : ComboBox
+        {
+            public StyledDropdown()
+            {
+                DrawMode = DrawMode.OwnerDrawFixed;
+                ItemHeight = 24;
+                IntegralHeight = false;
+                DropDownHeight = 175;
+            }
+
+            protected override void OnDrawItem(DrawItemEventArgs e)
+            {
+                bool popup = (e.State & DrawItemState.ComboBoxEdit) == 0;
+                bool selected = (e.State & DrawItemState.Selected) != 0;
+                Color fillColor = popup && selected ? Color.FromArgb(219, 233, 255) : Color.White;
+                if (!Enabled)
+                    fillColor = CanvasColor;
+                Color textColor = Enabled ? TextColor : MutedColor;
+                if (SystemInformation.HighContrast)
+                {
+                    fillColor = selected ? SystemColors.Highlight : SystemColors.Window;
+                    textColor = selected ? SystemColors.HighlightText : SystemColors.WindowText;
+                }
+                using (SolidBrush fill = new SolidBrush(fillColor))
+                    e.Graphics.FillRectangle(fill, e.Bounds);
+                if (e.Index >= 0 && e.Index < Items.Count)
+                {
+                    Rectangle bounds = Rectangle.Inflate(e.Bounds, -7, 0);
+                    TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, bounds, textColor,
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
+                        TextFormatFlags.NoPrefix);
+                }
+                if (popup)
+                    e.DrawFocusRectangle();
+            }
+
+            protected override void WndProc(ref Message message)
+            {
+                const int paint = 0x000F;
+                const int printClient = 0x0318;
+                base.WndProc(ref message);
+                if (SystemInformation.HighContrast || !IsHandleCreated || Width <= 30)
+                    return;
+                if (message.Msg == paint || (message.Msg == printClient && message.WParam != IntPtr.Zero))
+                {
+                    using (Graphics graphics = message.Msg == paint
+                        ? Graphics.FromHwnd(Handle) : Graphics.FromHdc(message.WParam))
+                    using (Pen outline = new Pen(Focused ? AccentColor : LineColor))
+                    using (Pen arrow = new Pen(Enabled ? TextColor : MutedColor, 1.6F))
+                    using (SolidBrush fill = new SolidBrush(Enabled ? Color.White : CanvasColor))
+                    {
+                        Rectangle bounds = Interior(this);
+                        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                        graphics.FillRectangle(fill, bounds.Right - 24, 2, 22, bounds.Height - 3);
+                        using (GraphicsPath edge = Rounded(bounds, 4))
+                            graphics.DrawPath(outline, edge);
+                        int x = bounds.Right - 12;
+                        int y = bounds.Height / 2;
+                        graphics.DrawLines(arrow, new Point[] { new Point(x - 4, y - 2),
+                            new Point(x, y + 2), new Point(x + 4, y - 2) });
+                    }
+                }
+            }
+        }
+
+        private sealed class StyledCheckBox : CheckBox
+        {
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                if (SystemInformation.HighContrast)
+                {
+                    base.OnPaint(e);
+                    return;
+                }
+                e.Graphics.Clear(BackColor);
+                int size = Math.Max(15, Font.Height - 2);
+                Rectangle box = new Rectangle(0, (Height - size) / 2, size, size);
+                PaintSurface(e.Graphics, box, Checked && Enabled ? AccentColor : Color.White,
+                    Enabled ? MutedColor : LineColor, 3);
+                if (Checked)
+                {
+                    using (Pen mark = new Pen(Enabled ? Color.White : MutedColor, 1.8F))
+                        e.Graphics.DrawLines(mark, new Point[] { new Point(box.X + 3, box.Y + size / 2),
+                            new Point(box.X + size / 2 - 1, box.Bottom - 4), new Point(box.Right - 3, box.Y + 4) });
+                }
+                Rectangle text = new Rectangle(box.Right + 9, 0, Math.Max(0, Width - box.Right - 11), Height);
+                TextRenderer.DrawText(e.Graphics, Text, Font, text, Enabled ? TextColor : MutedColor,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                if (Focused && ShowFocusCues)
+                    ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -1, -3));
+            }
+        }
+
+        private sealed class ActionControl : Button
+        {
+            private readonly Color accent;
+            private readonly bool filled;
+            private readonly string glyph;
+            private bool hovered;
+            private bool pressed;
+
+            public ActionControl(Color accent, bool filled, string glyph)
+            {
+                this.accent = accent;
+                this.filled = filled;
+                this.glyph = glyph;
+                SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            }
+
+            protected override void OnMouseEnter(EventArgs e)
+            {
+                base.OnMouseEnter(e);
+                hovered = true;
+                Invalidate();
+            }
+
+            protected override void OnMouseLeave(EventArgs e)
+            {
+                base.OnMouseLeave(e);
+                hovered = false;
+                Invalidate();
+            }
+
+            protected override void OnMouseDown(MouseEventArgs e)
+            {
+                base.OnMouseDown(e);
+                pressed = e.Button == MouseButtons.Left;
+                Invalidate();
+            }
+
+            protected override void OnMouseUp(MouseEventArgs e)
+            {
+                base.OnMouseUp(e);
+                pressed = false;
+                Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                if (SystemInformation.HighContrast)
+                {
+                    base.OnPaint(e);
+                    return;
+                }
+
+                Color ink = Enabled ? (filled ? Color.White : TextColor) : MutedColor;
+                Color edge = Enabled ? accent : LineColor;
+                Color background = Enabled && filled ? accent : Color.White;
+                if (!Enabled)
+                    background = CanvasColor;
+                else if (hovered)
+                    background = filled ? ControlPaint.Dark(accent, pressed ? 0.26F : 0.11F)
+                        : (pressed ? Color.FromArgb(219, 233, 255) : CanvasColor);
+                e.Graphics.Clear(Parent != null ? Parent.BackColor : CanvasColor);
+                PaintSurface(e.Graphics, Interior(this), background, edge, 6);
+
+                Rectangle label = Rectangle.Inflate(ClientRectangle, -7, 0);
+                if (glyph != null)
+                {
+                    int textWidth = TextRenderer.MeasureText(Text, Font).Width;
+                    int start = Math.Max(9, (Width - textWidth - 28) / 2);
+                    using (Pen outline = new Pen(Enabled ? accent : MutedColor, 1.5F))
+                        DrawGlyph(e.Graphics, outline, start, (Height - 18) / 2);
+                    label.X = start + 24;
+                    label.Width = Math.Max(0, Width - label.X - 5);
+                }
+                TextFormatFlags align = glyph == null ? TextFormatFlags.HorizontalCenter : TextFormatFlags.Left;
+                TextRenderer.DrawText(e.Graphics, Text, Font, label, ink, align | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                if (Focused && ShowFocusCues)
+                    ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -4, -4), ink, background);
+            }
+
+            private void DrawGlyph(Graphics canvas, Pen outline, int x, int y)
+            {
+                GraphicsState state = canvas.Save();
+                canvas.TranslateTransform(x, y);
+                if (glyph == "file")
+                {
+                    canvas.DrawLines(outline, new Point[] { new Point(9, 17), new Point(3, 17), new Point(3, 1),
+                        new Point(11, 1), new Point(16, 6), new Point(16, 9) });
+                    canvas.DrawLines(outline, new Point[] { new Point(11, 1), new Point(11, 6), new Point(16, 6) });
+                    canvas.DrawLine(outline, 10, 14, 18, 14);
+                    canvas.DrawLine(outline, 14, 10, 14, 18);
+                }
+                else if (glyph == "folder")
+                {
+                    canvas.DrawPolygon(outline, new Point[] { new Point(1, 4), new Point(7, 4), new Point(9, 7),
+                        new Point(18, 7), new Point(18, 16), new Point(1, 16) });
+                }
+                else if (glyph == "remove")
+                {
+                    canvas.DrawLine(outline, 2, 5, 17, 5);
+                    canvas.DrawLines(outline, new Point[] { new Point(6, 5), new Point(7, 2),
+                        new Point(12, 2), new Point(13, 5) });
+                    canvas.DrawLines(outline, new Point[] { new Point(4, 6), new Point(5, 17),
+                        new Point(14, 17), new Point(15, 6) });
+                    canvas.DrawLine(outline, 8, 8, 8, 14);
+                    canvas.DrawLine(outline, 11, 8, 11, 14);
+                }
+                canvas.Restore(state);
+            }
+        }
+
+        private sealed class Meter : Control
+        {
+            private int value;
+
+            public Meter(string name)
+            {
+                Dock = DockStyle.Fill;
+                Margin = new Padding(0, 2, 0, 2);
+                ForeColor = AccentColor;
+                AccessibleName = name;
+                AccessibleRole = AccessibleRole.ProgressBar;
+                SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            }
+
+            public int Value
+            {
+                get { return value; }
+                set
+                {
+                    this.value = Math.Max(0, Math.Min(100, value));
+                    AccessibleDescription = this.value.ToString() + "%";
+                    Invalidate();
+                }
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle bounds = Interior(this);
+                PaintSurface(e.Graphics, bounds, Color.FromArgb(215, 225, 237), LineColor, bounds.Height / 2);
+                if (Value > 0)
+                {
+                    using (GraphicsPath mask = Rounded(bounds, bounds.Height / 2))
+                    using (SolidBrush fill = new SolidBrush(ForeColor))
+                    {
+                        GraphicsState state = e.Graphics.Save();
+                        e.Graphics.SetClip(mask);
+                        e.Graphics.FillRectangle(fill, 0, 0, (int)(ClientSize.Width * (Value / 100.0)), ClientSize.Height);
+                        e.Graphics.Restore(state);
+                    }
+                }
+            }
+        }
     }
 }
-

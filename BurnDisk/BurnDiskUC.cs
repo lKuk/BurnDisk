@@ -19,7 +19,8 @@ namespace BurnDisk
         private const string ClientName = "BurnDisk";
 
         // Размер диска
-        private Int64 m_totalDiscSize;
+        private long? m_freeMediaBytes;
+        private long? m_totalMediaBytes;
 
         // Процесс записи
         private bool m_isBurning;
@@ -54,21 +55,28 @@ namespace BurnDisk
         {
             InitializeComponent();
             EnableBurnButton();
+            ResetCapacity();
+            buttonFormat.Enabled = false;
+            buttonDetectMedia.Enabled = false;
         }
-        // Очистить используемые ресурсы
         protected override void Dispose(bool disposing)
         {
-            // Освободить диск
-            for (int i = 0; i < devicesComboBox.Items.Count; i++)
-                if (devicesComboBox.Items[i] != null)
-                    Marshal.ReleaseComObject(devicesComboBox.Items[i]);
-
-            if (disposing && (components != null))
+            if (disposing && components != null)
             {
+                foreach (object recorder in devicesComboBox.Items)
+                    Marshal.ReleaseComObject(recorder);
+
                 components.Dispose();
+                components = null;
+                base.Dispose(disposing);
+                titleFont.Dispose();
+                actionFont.Dispose();
+                interfaceFont.Dispose();
+                return;
             }
             base.Dispose(disposing);
         }
+
         // Загрузка конпонента
         private void BurnDiskUC_Load(object sender, EventArgs e)
         {
@@ -78,8 +86,11 @@ namespace BurnDisk
             {
                 // Определить устройства записи
                 discMaster = new MsftDiscMaster2();
-                if (discMaster.IsSupportedEnvironment == false)
+                if (!discMaster.IsSupportedEnvironment)
+                {
+                    SetMediaState("IMAPI2 недоступен", "Запись и стирание недоступны.");
                     return;
+                }
 
                 // Заполнить выпадающий список устройств записи диска
                 for (int i = 0; i < discMaster.Count; i++)
@@ -95,7 +106,7 @@ namespace BurnDisk
             }
             catch (COMException ex)
             {
-                MessageBox.Show(ex.Message, "Ошибка: " + ex.ErrorCode + " - Необходимо установить IMAPI2", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                SetMediaState("Привод недоступен", ex.Message);
                 return;
             }
             finally
@@ -106,10 +117,10 @@ namespace BurnDisk
 
             // Метка тома по умолчанию
             DateTime now = DateTime.Now;
-            textBoxLabel.Text = now.ToShortDateString().Replace(".", "_");
+            textBoxLabel.Text = now.ToString("yyyy_MM_dd");
 
             // Сброс label с сообщениями
-            labelStatusText.Text = string.Empty;
+            labelStatusText.Text = devicesComboBox.SelectedIndex < 0 ? "Подключите привод для записи." : string.Empty;
             labelFormatStatusText.Text = string.Empty;
 
             // Уровень проверки данных по умолчанию
@@ -126,39 +137,41 @@ namespace BurnDisk
         /// </summary>
         public void AddFileBurn(string fileName)
         {
-            FileItem fileItem = new FileItem(fileName);
-
-            for (int i = 0; i < listBoxFiles.Items.Count; i++)
-            {
-                IDiskItem item = (IDiskItem)listBoxFiles.Items[i];
-                if (item.Path == fileName)
-                    return;
-            }
-
-            listBoxFiles.Items.Add(fileItem);
-
-            UpdateCapacity();
-            EnableBurnButton();
+            AddQueueItem(fileName, false);
         }
-        /// <summary>
-        /// Добавление директории для записи на диск
-        /// </summary>
+
         public void AddDirectoryBurn(string directoryPath)
         {
-            DirectoryItem directoryItem = new DirectoryItem(directoryPath);
+            AddQueueItem(directoryPath, true);
+        }
 
-            for (int i = 0; i < listBoxFiles.Items.Count; i++)
+        private void AddQueueItem(string path, bool directory)
+        {
+            if (m_isBurning || m_isFormatting)
+                return;
+
+            path = Path.GetFullPath(path);
+            foreach (ListViewItem row in fileQueue.Items)
             {
-                IDiskItem item = (IDiskItem)listBoxFiles.Items[i];
-                if (item.Path == directoryPath)
+                if (string.Equals(((IDiskItem)row.Tag).Path, path, StringComparison.OrdinalIgnoreCase))
                     return;
             }
 
-            listBoxFiles.Items.Add(directoryItem);
+            IDiskItem item;
+            if (directory)
+                item = new DirectoryItem(path);
+            else
+                item = new FileItem(path);
 
+            ListViewItem entry = new ListViewItem(item.ToString(), directory ? 1 : 0);
+            entry.Tag = item;
+            entry.ToolTipText = item.Path;
+            entry.SubItems.Add(FormatBytes(item.SizeOnDisc));
+            fileQueue.Items.Add(entry);
             UpdateCapacity();
             EnableBurnButton();
         }
+
         #endregion
 
         // Выпадающий список устройств
@@ -168,7 +181,11 @@ namespace BurnDisk
         {
             ResetCapacity();
             EnableBurnButton();
-            if (devicesComboBox.SelectedIndex < 0)
+            bool driveSelected = devicesComboBox.SelectedIndex >= 0;
+            buttonDetectMedia.Enabled = driveSelected;
+            buttonFormat.Enabled = driveSelected;
+            supportedMediaLabel.Text = "—";
+            if (!driveSelected)
                 return;
 
             IDiscRecorder2 discRecorder = (IDiscRecorder2)devicesComboBox.Items[devicesComboBox.SelectedIndex];
@@ -181,21 +198,21 @@ namespace BurnDisk
                 discFormatData = new MsftDiscFormat2Data();
                 if (discFormatData.IsRecorderSupported(discRecorder) == false)
                 {
-                    MessageBox.Show("Запись диска не поддерживается", "Запись на диск", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    SetMediaState("Запись недоступна", "Этот привод не поддерживает запись данных.");
                     return;
                 }
 
                 StringBuilder supportedMediaTypes = new StringBuilder();
-                for (int i = 0; i < discRecorder.SupportedProfiles.Length; i++)
+                foreach (object profile in discRecorder.SupportedProfiles)
                 {
-                    string profileName = GetProfileTypeString((IMAPI_PROFILE_TYPE)discRecorder.SupportedProfiles[i]);
+                    string profileName = GetProfileTypeString((IMAPI_PROFILE_TYPE)profile);
                     if (string.IsNullOrEmpty(profileName))
                         continue;
                     if (supportedMediaTypes.Length > 0)
                         supportedMediaTypes.Append(", ");
                     supportedMediaTypes.Append(profileName);
                 }
-                supportedMediaLabel.Text = supportedMediaTypes.ToString();
+                supportedMediaLabel.Text = supportedMediaTypes.Length == 0 ? "—" : supportedMediaTypes.ToString();
             }
             catch (COMException)
             {
@@ -206,6 +223,7 @@ namespace BurnDisk
                 if (discFormatData != null)
                     Marshal.ReleaseComObject(discFormatData);
             }
+            RefreshMedia(false);
         }
         // Формат устройства
         private void devicesComboBox_Format(object sender, ListControlConvertEventArgs e)
@@ -219,7 +237,7 @@ namespace BurnDisk
                 devicePaths.Append(path);
             }
 
-            e.Value = devicePaths + "[" + discRecorder2.ProductId + "]";
+            e.Value = (devicePaths.Length > 0 ? devicePaths + "   " : "") + discRecorder2.ProductId.Trim();
         }
 
         // Тип физического устройства
@@ -435,140 +453,125 @@ namespace BurnDisk
         }
 
         #endregion
-        // Кнопки добавление файлов и директорий
-        #region
-        // Событие нажатия на кнопку добавления файла
         private void buttonAddFile_Click(object sender, EventArgs e)
         {
-            if (openFileDialog.ShowDialog(this) != DialogResult.OK)
-                return;
+            if (openFileDialog.ShowDialog(this) == DialogResult.OK)
+                AddSelectedPaths(openFileDialog.FileNames, false);
+        }
 
-            FileItem fileItem = new FileItem(openFileDialog.FileName);
-            listBoxFiles.Items.Add(fileItem);
-
-            UpdateCapacity();
-            EnableBurnButton();
-        }        
-        // Событие нажатия на кнопку добавления директории
         private void buttonAddDirectory_Click(object sender, EventArgs e)
         {
-            if (folderBrowserDialog.ShowDialog(this) != DialogResult.OK)
-                return;
+            if (folderBrowserDialog.ShowDialog(this) == DialogResult.OK)
+                AddSelectedPaths(new string[] { folderBrowserDialog.SelectedPath }, true);
+        }
 
-            DirectoryItem directoryItem = new DirectoryItem(folderBrowserDialog.SelectedPath);
-            listBoxFiles.Items.Add(directoryItem);
+        private void AddSelectedPaths(string[] paths, bool directories)
+        {
+            StringBuilder errors = new StringBuilder();
+            foreach (string path in paths)
+            {
+                try
+                {
+                    AddQueueItem(path, directories || Directory.Exists(path));
+                }
+                catch (IOException ex)
+                {
+                    errors.AppendLine(path + " — " + ex.Message);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    errors.AppendLine(path + " — " + ex.Message);
+                }
+            }
 
-            UpdateCapacity();
-            EnableBurnButton();
-        }        
-        // Событие нажатия на кнопку удаления директории или файла
+            if (errors.Length > 0)
+                MessageBox.Show(this, errors.ToString(), "Не удалось добавить файлы или папки",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
         private void buttonRemove_Click(object sender, EventArgs e)
         {
-            if (listBoxFiles.SelectedItems == null)
+            if (fileQueue.SelectedItems.Count == 0 || !buttonRemove.Enabled)
                 return;
 
-            DialogResult dr = DialogResult.No;
-            if (listBoxFiles.SelectedItems.Count == 1)
-                dr = MessageBox.Show("Удалить \"" + listBoxFiles.SelectedItems[0] + "\"?", "Удаление", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (listBoxFiles.SelectedItems.Count > 1)
-                dr = MessageBox.Show("Удалить выделенные файлы и папки?", "Удаление", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-
-            if (dr != DialogResult.Yes)
+            string question = fileQueue.SelectedItems.Count == 1
+                ? "Убрать из очереди «" + fileQueue.SelectedItems[0].Text + "»?"
+                : "Убрать выделенные файлы и папки из очереди?";
+            if (MessageBox.Show(this, question, "Очередь записи", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            for (int i = listBoxFiles.SelectedItems.Count - 1; i >= 0; i--)
-                listBoxFiles.Items.Remove(listBoxFiles.SelectedItems[i]);
-
+            for (int i = fileQueue.SelectedIndices.Count - 1; i >= 0; i--)
+                fileQueue.Items.RemoveAt(fileQueue.SelectedIndices[i]);
+            fileQueue_SelectedIndexChanged(fileQueue, EventArgs.Empty);
             EnableBurnButton();
             UpdateCapacity();
         }
-        #endregion
-        // Список файлов и директорий
-        #region 
-        // Событие изменения выделенных файлов и директорий
-        private void listBoxFiles_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            buttonRemove.Enabled = false;
-            if (listBoxFiles.SelectedIndex >= 0)
-                buttonRemove.Enabled = true;
-        }
-        // Событие отрисовки файлов и директорий
-        private void listBoxFiles_DrawItem(object sender, DrawItemEventArgs e)
-        {
-            try
-            {
-                IDiskItem diskItem = (IDiskItem)listBoxFiles.Items[e.Index];
-                if (diskItem == null)
-                    return;
 
-                e.DrawBackground();
-
-                //if ((e.State & DrawItemState.Focus) != 0)
-                //    e.DrawFocusRectangle();
-
-                // Отрисовка иконки
-                if (diskItem.ImageIcon != null)
-                    e.Graphics.DrawImage(diskItem.ImageIcon, new Rectangle(4, e.Bounds.Y + 4, 16, 16));
-
-                // шрифт
-                Font font = new Font(FontFamily.GenericSansSerif, 11);
-                // Кисть
-                SolidBrush solidBrush = new SolidBrush(e.ForeColor);
-                // Прямоугольная область
-                RectangleF rectF = new RectangleF(e.Bounds.X + 24, e.Bounds.Y, e.Bounds.Width - 24, e.Bounds.Height);
-                // Формат строки
-                StringFormat stringFormat = new StringFormat();
-                stringFormat.Alignment = StringAlignment.Near;
-                stringFormat.LineAlignment = StringAlignment.Center;
-                stringFormat.Trimming = StringTrimming.EllipsisCharacter;
-                // Отрисовать строку
-                e.Graphics.DrawString(diskItem.ToString(), font, solidBrush, rectF, stringFormat);
-            }
-            catch (Exception ex)
-            {
-                string qwe = ex.Message;
-            }
-        }
-        // Перетаскивание элемента в окно DragDrop
-        private void listBoxFiles_DragEnter(object sender, DragEventArgs e)
+        private void fileQueue_SelectedIndexChanged(object sender, EventArgs e)
         {
-            e.Effect = DragDropEffects.None;
-            if (e.Data.GetDataPresent(DataFormats.FileDrop) == true)
-                e.Effect = DragDropEffects.All;
+            buttonRemove.Enabled = !m_isBurning && !m_isFormatting && fileQueue.SelectedItems.Count > 0;
         }
-        // Обработка события перетаскивание элемента в окно DragDrop
-        private void listBoxFiles_DragDrop(object sender, DragEventArgs e)
+
+        private void fileQueue_DragEnter(object sender, DragEventArgs e)
         {
-            string[] path = (string[])e.Data.GetData(DataFormats.FileDrop);
-            for (int i = 0; i < path.Length; i++)
-            {
-                if (File.Exists(path[i]) == true)
-                    AddFileBurn(path[i]);
-                if (Directory.Exists(path[i]) == true)
-                    AddDirectoryBurn(path[i]);
-            }
+            e.Effect = !m_isBurning && !m_isFormatting && e.Data != null &&
+                e.Data.GetDataPresent(DataFormats.FileDrop) && (e.AllowedEffect & DragDropEffects.Copy) != 0
+                ? DragDropEffects.Copy : DragDropEffects.None;
         }
-        // Нажатие на клавишу "Delete"
-        private void listBoxFiles_KeyUp(object sender, KeyEventArgs e)
+
+        private void fileQueue_DragDrop(object sender, DragEventArgs e)
         {
-            // Удаление
+            if (e.Data == null || m_isBurning || m_isFormatting)
+                return;
+
+            string[] paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (paths != null)
+                AddSelectedPaths(paths, false);
+        }
+
+        private void fileQueue_KeyUp(object sender, KeyEventArgs e)
+        {
             if (e.KeyCode == Keys.Delete)
                 buttonRemove_Click(this, EventArgs.Empty);
+            if (e.Control && e.KeyCode == Keys.A)
+            {
+                foreach (ListViewItem row in fileQueue.Items)
+                    row.Selected = true;
+            }
+        }
 
-            if (e.KeyCode == Keys.A && e.Control == true)
-                for (int i = 0; i < listBoxFiles.Items.Count; i++)
-                    listBoxFiles.SetSelected(i, true);
-        }
-        #endregion
-        // Переключение между вкладками
-        #region
-        // Открытие другой вкладки
-        private void tabControl1_Selecting(object sender, TabControlCancelEventArgs e)
+        #region Вкладки и настройки
+        private void SelectPage(int index)
         {
-            // Запрет переключения вкладок в момент форматирования или записи диска
-            if (m_isBurning == true || m_isFormatting == true)
-                e.Cancel = true;
+            if (index == currentPage || m_isBurning || m_isFormatting)
+                return;
+
+            bool restoreFocus = currentPage >= 0 && pages[currentPage].ContainsFocus;
+            currentPage = index;
+            for (int i = 0; i < pages.Length; i++)
+            {
+                pages[i].Visible = i == index;
+                navigation[i].IsCurrent = i == index;
+            }
+            if (restoreFocus)
+                navigation[index].Focus();
+            if (index > 0)
+                RefreshMedia(false);
         }
+
+        protected override bool ProcessCmdKey(ref Message message, Keys keys)
+        {
+            if ((keys == (Keys.Control | Keys.Tab) || keys == (Keys.Control | Keys.Shift | Keys.Tab))
+                && pages != null)
+            {
+                int step = (keys & Keys.Shift) == 0 ? 1 : pages.Length - 1;
+                SelectPage((currentPage + step) % pages.Length);
+                return true;
+            }
+            return base.ProcessCmdKey(ref message, keys);
+        }
+
         // Изменение уровня корректировки ошибок
         private void comboBoxVerification_SelectedIndexChanged(object sender, EventArgs e)
         {
@@ -588,7 +591,7 @@ namespace BurnDisk
                 return;
             }
 
-            if (m_isFormatting || devicesComboBox.SelectedIndex < 0 || listBoxFiles.Items.Count == 0)
+            if (m_isFormatting || devicesComboBox.SelectedIndex < 0 || fileQueue.Items.Count == 0)
                 return;
 
             BurnRequest request = new BurnRequest();
@@ -604,8 +607,9 @@ namespace BurnDisk
             }
 
             request.VolumeName = textBoxLabel.Text;
-            request.Items = new IDiskItem[listBoxFiles.Items.Count];
-            listBoxFiles.Items.CopyTo(request.Items, 0);
+            request.Items = new IDiskItem[fileQueue.Items.Count];
+            for (int i = 0; i < fileQueue.Items.Count; i++)
+                request.Items[i] = (IDiskItem)fileQueue.Items[i].Tag;
             request.CloseMedia = checkBoxCloseMedia.Checked;
             request.EjectMedia = checkBoxEject.Checked;
             request.VerificationLevel = m_verificationLevel;
@@ -712,10 +716,10 @@ namespace BurnDisk
             m_isBurning = false;
             EnableBurnUI(true);
             EnableBurnButton();
-            ResetCapacity();
+            RefreshMedia(false);
 
-            ShowOperationResult(e, labelStatusText, "Прожиг диска успешно завершен.",
-                "Ошибка прожига диска.", "Запись отменена.");
+            ShowOperationResult(e, labelStatusText, "Запись диска завершена.",
+                "Ошибка записи диска.", "Запись отменена.");
         }
 
         private void ShowOperationResult(RunWorkerCompletedEventArgs e, Label status, string success,
@@ -757,18 +761,20 @@ namespace BurnDisk
         private void EnableBurnUI(bool enable)
         {
             if (enable == true)
-                buttonBurn.Text = "Прожиг";
+                buttonBurn.Text = "Записать диск";
             else
-                buttonBurn.Text = "Отмена";
+                buttonBurn.Text = "Отменить запись";
 
-            buttonDetectMedia.Enabled = enable;
+            buttonDetectMedia.Enabled = enable && devicesComboBox.SelectedIndex >= 0;
+            statusProgressBar.Visible = !enable;
 
             devicesComboBox.Enabled = enable;
-            listBoxFiles.Enabled = enable;
+            fileQueue.Enabled = enable;
+            dropTarget.Enabled = enable;
 
             buttonAddFile.Enabled = enable;
             buttonAddDirectory.Enabled = enable;
-            buttonRemove.Enabled = enable && listBoxFiles.SelectedIndex >= 0;
+            buttonRemove.Enabled = enable && fileQueue.SelectedItems.Count > 0;
             checkBoxEject.Enabled = enable;
             checkBoxCloseMedia.Enabled = enable;
             textBoxLabel.Enabled = enable;
@@ -797,13 +803,13 @@ namespace BurnDisk
                     labelStatusText.Text = "Инициализация...";
 
                 if (burnData.currentAction == IMAPI_FORMAT2_DATA_WRITE_ACTION.IMAPI_FORMAT2_DATA_WRITE_ACTION_CALIBRATING_POWER)
-                    labelStatusText.Text = "Оптимизация прожига...";
+                    labelStatusText.Text = "Калибровка привода...";
 
                 if (burnData.currentAction == IMAPI_FORMAT2_DATA_WRITE_ACTION.IMAPI_FORMAT2_DATA_WRITE_ACTION_FINALIZATION)
-                    labelStatusText.Text = "Завершение прожига...";
+                    labelStatusText.Text = "Завершение записи...";
 
                 if (burnData.currentAction == IMAPI_FORMAT2_DATA_WRITE_ACTION.IMAPI_FORMAT2_DATA_WRITE_ACTION_COMPLETED)
-                    labelStatusText.Text = "Прожиг завершен.";
+                    labelStatusText.Text = "Запись завершена.";
 
                 if (burnData.currentAction == IMAPI_FORMAT2_DATA_WRITE_ACTION.IMAPI_FORMAT2_DATA_WRITE_ACTION_VERIFYING)
                     labelStatusText.Text = "Проверка записанных данных...";
@@ -812,12 +818,12 @@ namespace BurnDisk
                 {
                     // подсчитать процены
                     statusProgressBar.Value = 0;
-                    labelStatusText.Text = "Прожиг 0%";
+                    labelStatusText.Text = "Запись 0%";
                     Int64 writtenSectors = burnData.lastWrittenLba - burnData.startLba;
                     if (writtenSectors > 0 && burnData.sectorCount > 0)
                     {
                         int percent = (int)Math.Min(100L, (100 * writtenSectors) / burnData.sectorCount);
-                        labelStatusText.Text = "Прожиг: " + percent + "%";
+                        labelStatusText.Text = "Запись " + percent + "%";
                         statusProgressBar.Value = percent;
                     }
                 }
@@ -827,7 +833,7 @@ namespace BurnDisk
         private void EnableBurnButton()
         {
             if (!m_isBurning)
-                buttonBurn.Enabled = !m_isFormatting && devicesComboBox.SelectedIndex >= 0 && listBoxFiles.Items.Count > 0;
+                buttonBurn.Enabled = !m_isFormatting && devicesComboBox.SelectedIndex >= 0 && fileQueue.Items.Count > 0;
         }
         #endregion
         // Процесс форматирования диска
@@ -838,10 +844,7 @@ namespace BurnDisk
             if (m_isBurning || m_isFormatting || devicesComboBox.SelectedIndex < 0)
                 return;
 
-            DialogResult confirmation = MessageBox.Show(this,
-                "Привод: " + devicesComboBox.Text + "\r\nВсе данные на диске будут удалены. Продолжить?",
-                "Стирание диска", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-            if (confirmation != DialogResult.Yes)
+            if (ConfirmErase() != DialogResult.Yes)
                 return;
 
             EraseRequest request = new EraseRequest();
@@ -855,7 +858,7 @@ namespace BurnDisk
                 MessageBox.Show(this, ex.Message, "Ошибка выбора привода", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            request.FullErase = !checkBoxQuickFormat.Checked;
+            request.FullErase = radioFullErase.Checked;
             request.EjectMedia = checkBoxEjectFormat.Checked;
 
             m_isFormatting = true;
@@ -867,9 +870,11 @@ namespace BurnDisk
         private void EnableFormatUI(bool enable)
         {
             devicesComboBox.Enabled = enable;
-            buttonFormat.Enabled = enable;
+            buttonFormat.Enabled = enable && devicesComboBox.SelectedIndex >= 0;
+            formatProgressBar.Visible = !enable;
             checkBoxEjectFormat.Enabled = enable;
-            checkBoxQuickFormat.Enabled = enable;
+            radioQuickErase.Enabled = enable;
+            radioFullErase.Enabled = enable;
             EnableBurnButton();
         }
 
@@ -923,7 +928,7 @@ namespace BurnDisk
         private void backgroundFormatWorker_ProgressChanged(object sender, ProgressChangedEventArgs e)
         {
             formatProgressBar.Value = e.ProgressPercentage;
-            labelFormatStatusText.Text = "Форматирование " + e.ProgressPercentage + "%...";
+            labelFormatStatusText.Text = "Стирание " + e.ProgressPercentage + "%...";
         }
 
         private void backgroundFormatWorker_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
@@ -931,10 +936,10 @@ namespace BurnDisk
             formatProgressBar.Value = 0;
             m_isFormatting = false;
             EnableFormatUI(true);
-            ResetCapacity();
+            RefreshMedia(false);
 
-            ShowOperationResult(e, labelFormatStatusText, "Форматирование диска успешно завершено.",
-                "Ошибка форматирования диска.", "Стирание отменено.");
+            ShowOperationResult(e, labelFormatStatusText, "Стирание диска завершено.",
+                "Ошибка стирания диска.", "Стирание отменено.");
         }
 
         #endregion
@@ -942,8 +947,13 @@ namespace BurnDisk
         #region
         private void buttonDetectMedia_Click(object sender, EventArgs e)
         {
+            RefreshMedia(true);
+        }
+
+        private void RefreshMedia(bool showError)
+        {
             ResetCapacity();
-            if (devicesComboBox.SelectedIndex < 0)
+            if (devicesComboBox.SelectedIndex < 0 || m_isBurning || m_isFormatting)
                 return;
 
             IDiscRecorder2 recorder = (IDiscRecorder2)devicesComboBox.SelectedItem;
@@ -952,23 +962,34 @@ namespace BurnDisk
             try
             {
                 writer = new MsftDiscFormat2Data();
-                if (!writer.IsCurrentMediaSupported(recorder))
+                writer.Recorder = recorder;
+                IMAPI_MEDIA_PHYSICAL_TYPE type = writer.CurrentPhysicalMediaType;
+                string mediaType = GetMediaTypeString(type);
+                if (type == IMAPI_MEDIA_PHYSICAL_TYPE.IMAPI_MEDIA_TYPE_UNKNOWN)
                 {
-                    labelMediaType.Text = "Носитель не поддерживает запись.";
+                    SetMediaState("Тип не определён", "Вставьте диск или нажмите «Обновить».");
                     return;
                 }
 
-                writer.Recorder = recorder;
-                image = new MsftFileSystemImage();
-                ConfigureFileSystemImage(image, recorder, writer);
-                m_totalDiscSize = 2048L * image.FreeMediaBlocks;
-                labelMediaType.Text = GetMediaTypeString(writer.CurrentPhysicalMediaType);
-                UpdateCapacity();
+                SetMediaState(mediaType, "Носитель не поддерживает запись.");
+                if (writer.IsCurrentMediaSupported(recorder))
+                {
+                    string state = writer.MediaHeuristicallyBlank ? "Пустой диск" : "Диск содержит данные";
+                    SetMediaState(mediaType, state);
+                    m_totalMediaBytes = 2048L * writer.TotalSectorsOnMedia;
+                    image = new MsftFileSystemImage();
+                    ConfigureFileSystemImage(image, recorder, writer);
+                    m_freeMediaBytes = Math.Max(0, 2048L * image.FreeMediaBlocks);
+                }
             }
             catch (COMException ex)
             {
-                ResetCapacity();
-                MessageBox.Show(this, ex.Message, "Ошибка сканирования диска", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (labelMediaType.Text == "Нет данных о диске")
+                    SetMediaState("Диск недоступен", "Вставьте диск или нажмите «Обновить».");
+                else
+                    SetMediaState(labelMediaType.Text, "Свободное место определить не удалось.");
+                if (showError)
+                    MessageBox.Show(this, ex.Message, "Ошибка чтения диска", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
@@ -976,37 +997,69 @@ namespace BurnDisk
                     Marshal.ReleaseComObject(image);
                 if (writer != null)
                     Marshal.ReleaseComObject(writer);
+                UpdateCapacity();
             }
+        }
+
+        private void SetMediaState(string type, string state)
+        {
+            labelMediaType.Text = type;
+            eraseMediaType.Text = type;
+            labelMediaState.Text = state;
+            eraseMediaState.Text = state;
+            mediaBadge.Text = type;
         }
 
         private void ResetCapacity()
         {
-            m_totalDiscSize = 0;
-            labelMediaType.Text = string.Empty;
+            m_freeMediaBytes = null;
+            m_totalMediaBytes = null;
+            if (devicesComboBox.SelectedIndex >= 0)
+                SetMediaState("Нет данных о диске", "Чтобы проверить содержимое привода, нажмите «Обновить».");
+            else
+                SetMediaState("Нет привода", "Подключите оптический привод.");
             UpdateCapacity();
         }
 
         private void UpdateCapacity()
         {
-            if (m_totalDiscSize <= 0)
+            long totalSize = 0;
+            foreach (ListViewItem row in fileQueue.Items)
+                totalSize += ((IDiskItem)row.Tag).SizeOnDisc;
+
+            string capacity = m_totalMediaBytes.HasValue ? "Ёмкость " + FormatBytes(m_totalMediaBytes.Value) : "";
+            mediaDetails.Text = capacity;
+            eraseMediaDetails.Text = capacity;
+            if (!m_freeMediaBytes.HasValue)
             {
-                labelTotalSize.Text = "—";
+                labelTotalSize.Text = "К записи " + FormatBytes(totalSize);
+                labelRemainingSpace.Text = "Свободное место неизвестно";
                 progressBarCapacity.Value = 0;
-                progressBarCapacity.ForeColor = SystemColors.Highlight;
+                progressBarCapacity.ForeColor = AccentColor;
                 return;
             }
 
-            if (m_totalDiscSize < 1000000000L)
-                labelTotalSize.Text = (m_totalDiscSize / 1000000.0).ToString("0.#") + " MB";
-            else
-                labelTotalSize.Text = (m_totalDiscSize / 1000000000.0).ToString("0.##") + " GB";
+            long free = m_freeMediaBytes.Value;
+            string freeText = "Свободно " + FormatBytes(free);
+            mediaDetails.Text = capacity.Length > 0 ? capacity + "   ·   " + freeText : freeText;
+            eraseMediaDetails.Text = mediaDetails.Text;
+            labelTotalSize.Text = FormatBytes(totalSize) + " из " + FormatBytes(free);
+            labelRemainingSpace.Text = totalSize > free ? "Не хватает " + FormatBytes(totalSize - free)
+                : "Останется свободно " + FormatBytes(free - totalSize);
+            progressBarCapacity.Value = totalSize == 0 ? 0
+                : (free == 0 ? 100 : (int)Math.Min(100.0, totalSize * 100.0 / free));
+            progressBarCapacity.ForeColor = totalSize > free ? DangerColor : AccentColor;
+        }
 
-            long totalSize = 0;
-            foreach (IDiskItem item in listBoxFiles.Items)
-                totalSize += item.SizeOnDisc;
-
-            progressBarCapacity.Value = (int)Math.Min(100.0, totalSize * 100.0 / m_totalDiscSize);
-            progressBarCapacity.ForeColor = totalSize > m_totalDiscSize ? Color.Red : SystemColors.Highlight;
+        private static string FormatBytes(long bytes)
+        {
+            if (bytes >= 1000000000L)
+                return (bytes / 1000000000.0).ToString("0.##") + " ГБ";
+            if (bytes >= 1000000L)
+                return (bytes / 1000000.0).ToString("0.##") + " МБ";
+            if (bytes >= 1000L)
+                return (bytes / 1000.0).ToString("0.##") + " КБ";
+            return bytes.ToString() + " Б";
         }
 
         #endregion

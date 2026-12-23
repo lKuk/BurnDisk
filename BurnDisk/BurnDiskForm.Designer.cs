@@ -36,23 +36,24 @@
             // 
             this.burnDiskUC1.Dock = System.Windows.Forms.DockStyle.Fill;
             this.burnDiskUC1.Location = new System.Drawing.Point(0, 0);
-            this.burnDiskUC1.MinimumSize = new System.Drawing.Size(376, 369);
+            this.burnDiskUC1.MinimumSize = new System.Drawing.Size(0, 0);
             this.burnDiskUC1.Name = "burnDiskUC1";
-            this.burnDiskUC1.Size = new System.Drawing.Size(548, 522);
+            this.burnDiskUC1.Size = new System.Drawing.Size(1030, 660);
             this.burnDiskUC1.TabIndex = 0;
             this.burnDiskUC1.Load += new System.EventHandler(this.burnDiskUC1_Load);
             // 
             // BurnDiskForm
             // 
-            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
+            this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 18F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(548, 522);
+            this.Font = new System.Drawing.Font("Segoe UI", 10.5F);
+            this.ClientSize = new System.Drawing.Size(1030, 660);
             this.Controls.Add(this.burnDiskUC1);
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
-            this.MinimumSize = new System.Drawing.Size(392, 440);
+            this.MinimumSize = new System.Drawing.Size(840, 570);
             this.Name = "BurnDiskForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "Запись на диск";
+            this.Text = "BurnDisk";
             this.ResumeLayout(false);
 
         }
